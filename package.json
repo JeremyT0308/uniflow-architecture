@@ -4,6 +4,7 @@
   "private": true,
   "description": "Proyecto académico de arquitectura de software UniFlow",
   "workspaces": [
+    "packages/*",
     "apps/*",
     "services/*"
   ],
@@ -15,22 +16,25 @@
   },
   "scripts": {
     "dev:frontend": "npm run dev --workspace @uniflow/frontend",
+    "dev:gateway": "npm run start:dev --workspace @uniflow/api-gateway",
     "dev:identity": "npm run start:dev --workspace @uniflow/identity-service",
     "dev:projects": "npm run start:dev --workspace @uniflow/project-service",
     "dev:notifications": "npm run start:dev --workspace @uniflow/notification-service",
-    "lint": "eslint \"apps/**/*.{ts,tsx}\" \"services/**/*.ts\"",
+    "lint": "eslint \"apps/**/*.{ts,tsx}\" \"services/**/*.{ts,js,mjs}\" \"packages/**/*.{js,mjs}\"",
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
     "@nestjs/cli": "^11.0.0",
+    "@types/express": "^5.0.0",
     "@types/node": "^22.10.2",
     "eslint": "^9.17.0",
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-react-refresh": "^0.4.16",
     "globals": "^15.14.0",
     "typescript": "^5.7.2",
-    "typescript-eslint": "^8.18.0"
+    "typescript-eslint": "^8.18.0",
+    "tsx": "^4.19.2"
   }
 }

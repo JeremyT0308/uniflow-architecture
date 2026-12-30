@@ -9,10 +9,15 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-uniflow}
       POSTGRES_USER: ${POSTGRES_USER:-uniflow}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-uniflow_local_only}
+      PROJECT_DB_USER: ${PROJECT_DB_USER:-uniflow_projects}
+      PROJECT_DB_PASSWORD: ${PROJECT_DB_PASSWORD:-projects_local_only}
+      NOTIFICATION_DB_USER: ${NOTIFICATION_DB_USER:-uniflow_notifications}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-notifications_local_only}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -53,6 +58,15 @@ services:
       interval: 15s
       timeout: 10s
       retries: 5
+
+  notification-lambda:
+    build:
+      context: .
+      dockerfile: services/notification-lambda/Dockerfile
+    container_name: uniflow-notification-lambda
+    restart: unless-stopped
+    ports:
+      - "${LAMBDA_RIE_PORT:-9000}:8080"
 
 volumes:
   postgres_data:
