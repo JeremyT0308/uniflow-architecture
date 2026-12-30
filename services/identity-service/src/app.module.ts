@@ -1,5 +1,12 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { HealthController } from './health.controller';
+import { IdentityController } from './identity/identity.controller';
+import { IdentityService } from './identity/identity.service';
 
-@Module({ controllers: [HealthController] })
+@Module({
+  imports: [ConfigModule.forRoot({ isGlobal: true, envFilePath: '../../.env' })],
+  controllers: [HealthController, IdentityController],
+  providers: [IdentityService],
+})
 export class AppModule {}
