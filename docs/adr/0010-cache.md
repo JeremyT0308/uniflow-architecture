@@ -9,7 +9,7 @@ Redis ya está disponible en Compose, pero el uso real de `GET /projects` aún n
 
 ## Decisión
 
-No activar cache global en esta fase. `GET /projects` es la candidata a medir primero. Si el volumen y latencia lo justifican, implementar Cache-Aside con TTL corto y borrar/renovar la clave en POST/PATCH de proyecto y POST/PATCH de tareas.
+No activar cache global en esta fase. `GET /api/projects` es la candidata a medir primero con `npm run perf:baseline`. Si repetición, latencia y volumen lo justifican, implementar Cache-Aside con `projects:list:v1`, TTL inicial de 60 s y borrar/renovar la clave en POST/PATCH de proyecto y POST/PATCH de tareas.
 
 ## Alternativas consideradas
 
@@ -19,4 +19,4 @@ No activar cache global en esta fase. `GET /projects` es la candidata a medir pr
 
 ## Consecuencias
 
-Por ahora cada lectura va a PostgreSQL y Redis solo se levanta como infraestructura. Se debe medir hit ratio, latencia p50/p95 y costo de invalidación antes de implementar.
+Cada lectura sigue yendo a PostgreSQL; Redis solo se levanta como infraestructura. El baseline de esta fase mide sin cache; no se publica una comparación con cache inventada. Se debe medir hit ratio, latencia p50/p95 y costo de invalidación antes de implementar.

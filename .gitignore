@@ -2,6 +2,8 @@ node_modules/
 **/node_modules/
 dist/
 coverage/
+.aws-sam/
+response.json
 .env
 .env.*
 !.env.example
