@@ -6,6 +6,14 @@ async function handler(event) {
     throw new TypeError('Invalid ProjectRiskDetected v1 input');
   }
 
+  console.log(JSON.stringify({
+    timestamp: new Date().toISOString(),
+    level: 'info',
+    event: 'notification_draft_generated',
+    eventId: event.eventId,
+    projectId: event.projectId,
+  }));
+
   return {
     eventId: event.eventId,
     projectId: event.projectId,

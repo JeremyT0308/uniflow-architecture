@@ -1,0 +1,11 @@
+{
+  "eventId": "00000000-0000-4000-8000-000000000021",
+  "eventType": "ProjectRiskDetected",
+  "eventVersion": 1,
+  "occurredAt": "2026-12-30T03:00:00.000Z",
+  "projectId": "00000000-0000-4000-8000-000000000001",
+  "projectName": "Arquitectura UniFlow",
+  "dueDate": "2027-01-02",
+  "incompleteTasks": 2,
+  "totalTasks": 3
+}

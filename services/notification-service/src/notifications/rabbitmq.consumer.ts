@@ -50,15 +50,17 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
 
     const retries = Number(message.properties.headers?.['x-uniflow-retry-count'] ?? 0);
     try {
-      await this.processor.process(payload);
+      const correlationId = message.properties.correlationId ?? payload.eventId;
+      await this.processor.process(payload, correlationId);
       channel.ack(message);
-      this.logger.log(`Processed risk event ${payload.eventId}`);
+      this.logger.log(`Processed risk event ${payload.eventId} (correlation ${correlationId})`);
     } catch (error) {
       if (retries < MAX_RETRIES) {
         channel.publish('', PROJECT_RISK_RETRY_QUEUE, message.content, {
           persistent: true,
           contentType: 'application/json',
           messageId: message.properties.messageId,
+          correlationId: message.properties.correlationId,
           headers: { ...message.properties.headers, 'x-uniflow-retry-count': retries + 1 },
         });
         await channel.waitForConfirms();
@@ -75,6 +77,7 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
     channel.publish(EVENT_DEAD_LETTER_EXCHANGE, `${PROJECT_RISK_ROUTING_KEY}.dlq`, message.content, {
       persistent: true,
       contentType: 'application/json',
+      correlationId: message.properties.correlationId,
       headers: { ...message.properties.headers, 'x-uniflow-dead-letter-reason': reason },
     });
     await channel.waitForConfirms();

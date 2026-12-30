@@ -9,7 +9,7 @@ Una alerta puede procesarse después de guardar un proyecto o una tarea. El fluj
 
 ## Decisión
 
-Project Service detecta riesgo después de crear/actualizar proyecto o tareas. La regla es: vencimiento entre hoy y los próximos tres días, al menos una tarea y 50% o más incompletas. Publica `ProjectRiskDetected` v1 con identificador, fecha y contadores.
+Project Service detecta riesgo después de crear/actualizar tareas o actualizar proyecto. Crear proyecto sin tareas no publica porque no puede cumplir la regla. Esta usa vencimiento entre hoy y los próximos tres días, al menos una tarea y 50% o más incompletas. Publica `ProjectRiskDetected` v1 con identificador, fecha y contadores.
 
 ## Alternativas consideradas
 

@@ -1,16 +1,51 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: UniFlow project risk notification processor (handler only; event source is configured separately).
+Description: UniFlow notification draft processor. Notification Service invokes this function directly.
 
 Resources:
+  NotificationLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-notification-processor'
+      RetentionInDays: 7
+
+  NotificationProcessorExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: WriteNotificationProcessorLogs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt NotificationLogGroup.Arn
+
   NotificationProcessor:
     Type: AWS::Serverless::Function
     Properties:
+      FunctionName: !Sub '${AWS::StackName}-notification-processor'
       CodeUri: .
       Handler: handler.handler
       Runtime: nodejs22.x
+      Architectures: [arm64]
       Timeout: 10
       MemorySize: 128
+      Role: !GetAtt NotificationProcessorExecutionRole.Arn
       Environment:
         Variables:
           EVENT_CONTRACT_VERSION: '1'
+
+Outputs:
+  NotificationProcessorName:
+    Description: Set this value as LAMBDA_FUNCTION_NAME in Notification Service.
+    Value: !Ref NotificationProcessor
+  NotificationProcessorArn:
+    Description: Scope the Notification Service caller policy to this function ARN.
+    Value: !GetAtt NotificationProcessor.Arn
