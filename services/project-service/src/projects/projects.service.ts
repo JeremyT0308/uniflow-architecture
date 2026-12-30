@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { CreateTaskDto } from './dto/create-task.dto';
@@ -40,6 +40,9 @@ export class ProjectsService {
   }
 
   async updateProject(id: string, dto: UpdateProjectDto): Promise<ProjectEntity> {
+    if (Object.keys(dto).length === 0) {
+      throw new BadRequestException('At least one project field must be provided.');
+    }
     const project = await this.getProject(id);
     Object.assign(project, dto);
     await this.projects.save(project);
@@ -63,10 +66,18 @@ export class ProjectsService {
 
   async updateTask(projectId: string, taskId: string, dto: UpdateTaskDto) {
     const project = await this.getProject(projectId);
-    const task = await this.tasks.findByIdAndProjectId(taskId, projectId);
-    if (!task) throw new NotFoundException(`Task ${taskId} was not found in project ${projectId}`);
-    Object.assign(task, dto);
-    const saved = await this.tasks.save(task);
+    if (dto.completed === undefined && dto.dueDate === undefined) {
+      throw new BadRequestException('At least one task field must be provided.');
+    }
+
+    const current = await this.tasks.findByIdAndProjectId(taskId, projectId);
+    if (!current) throw new NotFoundException(`Task ${taskId} was not found in project ${projectId}`);
+    const saved = await this.tasks.updateIfVersion(taskId, projectId, dto.expectedVersion, {
+      completed: dto.completed ?? current.completed,
+      dueDate: dto.dueDate === undefined ? current.dueDate : dto.dueDate,
+    });
+    if (!saved) throw new ConflictException('Task changed since it was read. Reload it and retry with the latest version.');
+
     project.tasks = (project.tasks ?? []).map((item) => item.id === saved.id ? saved : item);
     await this.publishRiskIfDetected(project);
     return saved;

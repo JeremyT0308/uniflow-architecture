@@ -1,7 +1,8 @@
-import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { TaskEntity } from './task.entity';
 
 @Entity({ name: 'projects', schema: 'projects' })
+@Index('IDX_projects_created_at', ['createdAt'])
 export class ProjectEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

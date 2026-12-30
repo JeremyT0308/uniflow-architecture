@@ -10,9 +10,10 @@ export class GatewayProxyService {
 
   async forward(service: ServiceName, request: Request, response: Response): Promise<void> {
     const target = this.serviceUrl(service);
-    const targetUrl = new URL(request.originalUrl, target);
+    const internalPath = request.originalUrl.replace(/^\/api(?=\/|$)/, '') || '/';
+    const targetUrl = new URL(internalPath, target);
     const headers = new Headers();
-    for (const header of ['accept', 'content-type', 'authorization']) {
+    for (const header of ['accept', 'content-type', 'authorization', 'x-request-id']) {
       const value = request.headers[header];
       if (typeof value === 'string') headers.set(header, value);
     }

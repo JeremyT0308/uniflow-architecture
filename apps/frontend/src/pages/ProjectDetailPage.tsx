@@ -46,10 +46,13 @@ export function ProjectDetailPage() {
   async function toggleTask(taskId: string, completed: boolean) {
     if (!project) return;
     try {
-      const updated = await api.updateTask(project.id, taskId, !completed);
+      const currentTask = project.tasks.find((task) => task.id === taskId);
+      if (!currentTask) return;
+      const updated = await api.updateTask(project.id, taskId, currentTask.version, !completed);
       setProject({ ...project, tasks: project.tasks.map((task) => task.id === taskId ? updated : task) });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo actualizar la tarea.');
+      api.getProject(project.id).then(setProject).catch(() => undefined);
     }
   }
 

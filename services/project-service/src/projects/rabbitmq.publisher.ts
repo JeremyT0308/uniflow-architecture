@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { serializeProjectRiskDetectedV1, type ProjectRiskDetectedV1 } from '@uniflow/contracts';
+import { currentRequestId } from '@uniflow/observability';
 import { connect, type ConfirmChannel, type ChannelModel } from 'amqplib';
 
 export const EVENT_EXCHANGE = 'uniflow.events';
@@ -31,6 +32,7 @@ export class RabbitMqPublisher implements OnModuleInit, OnModuleDestroy {
       contentType: 'application/json',
       type: event.eventType,
       messageId: event.eventId,
+      correlationId: currentRequestId() ?? event.eventId,
       headers: { 'event-version': event.eventVersion },
     });
     await this.channel!.waitForConfirms();

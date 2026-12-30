@@ -4,6 +4,7 @@ export type Task = {
   title: string;
   completed: boolean;
   dueDate: string | null;
+  version: number;
   createdAt: string;
   updatedAt: string;
 };
@@ -74,8 +75,8 @@ export const api = {
   createTask(projectId: string, input: TaskInput): Promise<Task> {
     return request(`/projects/${projectId}/tasks`, { method: 'POST', body: JSON.stringify(input) });
   },
-  updateTask(projectId: string, taskId: string, completed: boolean): Promise<Task> {
-    return request(`/projects/${projectId}/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify({ completed }) });
+  updateTask(projectId: string, taskId: string, expectedVersion: number, completed: boolean): Promise<Task> {
+    return request(`/projects/${projectId}/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify({ expectedVersion, completed }) });
   },
   listNotifications(): Promise<Notification[]> {
     return request('/notifications');

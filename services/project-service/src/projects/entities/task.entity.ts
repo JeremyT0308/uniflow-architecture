@@ -1,7 +1,8 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn, VersionColumn } from 'typeorm';
 import { ProjectEntity } from './project.entity';
 
 @Entity({ name: 'tasks', schema: 'projects' })
+@Index('IDX_tasks_project_id', ['projectId'])
 export class TaskEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -18,6 +19,9 @@ export class TaskEntity {
 
   @Column({ type: 'boolean', default: false })
   completed!: boolean;
+
+  @VersionColumn({ default: 1 })
+  version!: number;
 
   @Column({ name: 'due_date', type: 'date', nullable: true })
   dueDate!: string | null;

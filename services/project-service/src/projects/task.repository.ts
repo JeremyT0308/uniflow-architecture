@@ -18,4 +18,23 @@ export class TaskRepository {
   findByIdAndProjectId(id: string, projectId: string): Promise<TaskEntity | null> {
     return this.repository.findOne({ where: { id, projectId } });
   }
+
+  async updateIfVersion(
+    id: string,
+    projectId: string,
+    expectedVersion: number,
+    changes: Pick<TaskEntity, 'completed' | 'dueDate'>,
+  ): Promise<TaskEntity | null> {
+    const result = await this.repository.createQueryBuilder()
+      .update(TaskEntity)
+      .set({
+        ...changes,
+        version: () => '"version" + 1',
+      })
+      .where('id = :id AND project_id = :projectId AND version = :expectedVersion', { id, projectId, expectedVersion })
+      .execute();
+
+    if (result.affected !== 1) return null;
+    return this.findByIdAndProjectId(id, projectId);
+  }
 }

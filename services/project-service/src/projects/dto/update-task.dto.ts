@@ -1,6 +1,10 @@
-import { IsBoolean, IsDateString, IsOptional } from 'class-validator';
+import { IsBoolean, IsDateString, IsInt, IsOptional, Min } from 'class-validator';
 
 export class UpdateTaskDto {
+  @IsInt()
+  @Min(1)
+  expectedVersion!: number;
+
   @IsOptional()
   @IsBoolean()
   completed?: boolean;
