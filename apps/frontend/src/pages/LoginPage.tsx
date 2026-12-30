@@ -1,13 +1,23 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowRight, BookOpenCheck, Check, Sparkles } from 'lucide-react';
 
-export function LoginPage({ onLogin }: { onLogin: () => void }) {
+export function LoginPage({ onLogin }: { onLogin: (email: string, password: string) => Promise<void> }) {
   const [email, setEmail] = useState('maria@uni.edu');
   const [password, setPassword] = useState('uniflow-demo');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (email.trim() && password.trim()) onLogin();
+    setError('');
+    setSubmitting(true);
+    try {
+      await onLogin(email.trim(), password);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No fue posible iniciar sesión.');
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -34,9 +44,10 @@ export function LoginPage({ onLogin }: { onLogin: () => void }) {
             <input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="tu@universidad.edu" autoComplete="username" required />
             <div className="password-label"><label htmlFor="password">Contraseña</label><button type="button" className="text-button">¿La olvidaste?</button></div>
             <input id="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required />
-            <button className="primary-button login-submit" type="submit">Entrar a UniFlow <ArrowRight size={17} /></button>
+            {error && <p className="form-error" role="alert">{error}</p>}
+            <button className="primary-button login-submit" type="submit" disabled={submitting}>{submitting ? 'Conectando…' : 'Entrar a UniFlow'} {!submitting && <ArrowRight size={17} />}</button>
           </form>
-          <div className="login-footnote"><span className="security-mark">✦</span> Inicio de sesión de demostración · Fase 1</div>
+          <div className="login-footnote"><span className="security-mark">✦</span> Sesión académica provisional · sin usuarios persistidos</div>
         </div>
         <div className="login-bottom">¿Primera vez aquí? <button className="text-button">Pide acceso a tu equipo</button></div>
       </section>

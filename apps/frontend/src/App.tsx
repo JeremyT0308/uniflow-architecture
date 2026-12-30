@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { api } from './api/client';
 import { Layout } from './components/Layout';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
@@ -8,16 +9,17 @@ import { ProjectsPage } from './pages/ProjectsPage';
 import { TasksPage } from './pages/TasksPage';
 
 function ProtectedLayout({ onLogout }: { onLogout: () => void }) {
-  const isAuthenticated = localStorage.getItem('uniflow.session') === 'active';
+  const isAuthenticated = Boolean(localStorage.getItem('uniflow.session'));
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   return <Layout onLogout={onLogout}><Outlet /></Layout>;
 }
 
 export default function App() {
-  const [session, setSession] = useState(() => localStorage.getItem('uniflow.session') === 'active');
+  const [session, setSession] = useState(() => Boolean(localStorage.getItem('uniflow.session')));
 
-  function signIn() {
-    localStorage.setItem('uniflow.session', 'active');
+  async function signIn(email: string, password: string) {
+    const result = await api.login(email, password);
+    localStorage.setItem('uniflow.session', result.sessionId);
     setSession(true);
   }
 
