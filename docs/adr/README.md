@@ -9,3 +9,6 @@ Los ADR registran decisiones acotadas y su estado. `Proposed` significa que exis
 - [ADR-0005: PostgreSQL](0005-postgresql.md)
 - [ADR-0006: Docker para desarrollo local](0006-docker.md)
 - [ADR-0007: despliegue híbrido](0007-hybrid-deployment.md)
+- [ADR-0008: propiedad de datos](0008-data-ownership.md)
+- [ADR-0009: evento de riesgo](0009-event-driven-risk.md)
+- [ADR-0010: cache aplazada](0010-cache.md)

@@ -1,31 +1,42 @@
 openapi: 3.1.0
 info:
   title: UniFlow Notification API
-  version: 0.1.0
-  description: Contrato inicial. En Fase 1 solo está implementado el health check.
+  version: 0.2.0
+  description: Notificaciones creadas al procesar ProjectRiskDetected.
 servers:
   - url: http://localhost:3003
-tags:
-  - name: Health
+tags: [{ name: Notifications }, { name: Health }]
 paths:
   /health:
     get:
       tags: [Health]
-      summary: Verifica que Notification Service responde
-      operationId: getNotificationHealth
+      operationId: notificationHealth
+      responses:
+        '200': { description: Servicio disponible }
+  /notifications:
+    get:
+      tags: [Notifications]
+      operationId: listNotifications
       responses:
         '200':
-          description: Servicio disponible
+          description: Últimas 50 notificaciones procesadas
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/HealthStatus'
+              schema: { type: array, items: { $ref: '#/components/schemas/Notification' } }
 components:
   schemas:
-    HealthStatus:
+    Notification:
       type: object
-      required: [status, service, timestamp]
+      required: [id, eventId, projectId, notificationType, title, body, dueDate, incompleteTasks, totalTasks, generatedAt, createdAt]
       properties:
-        status: { type: string, const: ok }
-        service: { type: string, const: notification-service }
-        timestamp: { type: string, format: date-time }
+        id: { type: string, format: uuid }
+        eventId: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        notificationType: { type: string, const: PROJECT_RISK }
+        title: { type: string }
+        body: { type: string }
+        dueDate: { type: string, format: date }
+        incompleteTasks: { type: integer, minimum: 0 }
+        totalTasks: { type: integer, minimum: 1 }
+        generatedAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }

@@ -1,31 +1,157 @@
 openapi: 3.1.0
 info:
   title: UniFlow Project API
-  version: 0.1.0
-  description: Contrato inicial. En Fase 1 solo está implementado el health check.
+  version: 0.2.0
+  description: Proyectos y tareas administrados por Project Service.
 servers:
   - url: http://localhost:3002
-tags:
-  - name: Health
+tags: [{ name: Projects }, { name: Tasks }, { name: Health }]
 paths:
   /health:
     get:
       tags: [Health]
-      summary: Verifica que Project Service responde
-      operationId: getProjectHealth
+      operationId: projectHealth
+      responses:
+        '200': { description: Servicio disponible }
+  /projects:
+    get:
+      tags: [Projects]
+      operationId: listProjects
       responses:
         '200':
-          description: Servicio disponible
+          description: Proyectos con tareas
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/HealthStatus'
+              schema: { type: array, items: { $ref: '#/components/schemas/Project' } }
+    post:
+      tags: [Projects]
+      operationId: createProject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateProject' }
+      responses:
+        '201':
+          description: Proyecto creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        '400': { description: Datos inválidos }
+  /projects/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Projects]
+      operationId: getProject
+      responses:
+        '200':
+          description: Proyecto encontrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        '404': { description: Proyecto no encontrado }
+    patch:
+      tags: [Projects]
+      operationId: updateProject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProject' }
+      responses:
+        '200':
+          description: Proyecto actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        '404': { description: Proyecto no encontrado }
+  /projects/{id}/tasks:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Tasks]
+      operationId: createTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTask' }
+      responses:
+        '201':
+          description: Tarea creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+        '404': { description: Proyecto no encontrado }
+  /projects/{id}/tasks/{taskId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [Tasks]
+      operationId: updateTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTask' }
+      responses:
+        '200':
+          description: Tarea actualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+        '404': { description: Proyecto o tarea no encontrado }
 components:
   schemas:
-    HealthStatus:
+    Project:
       type: object
-      required: [status, service, timestamp]
+      required: [id, name, description, dueDate, status, createdAt, updatedAt, tasks]
       properties:
-        status: { type: string, const: ok }
-        service: { type: string, const: project-service }
-        timestamp: { type: string, format: date-time }
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        dueDate: { type: [string, 'null'], format: date }
+        status: { type: string, enum: [PLANNED, IN_PROGRESS, COMPLETED] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        tasks: { type: array, items: { $ref: '#/components/schemas/Task' } }
+    Task:
+      type: object
+      required: [id, projectId, title, completed, dueDate, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        title: { type: string }
+        completed: { type: boolean }
+        dueDate: { type: [string, 'null'], format: date }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CreateProject:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 140 }
+        description: { type: string, maxLength: 3000 }
+        dueDate: { type: [string, 'null'], format: date }
+    UpdateProject:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 2, maxLength: 140 }
+        description: { type: string, maxLength: 3000 }
+        dueDate: { type: [string, 'null'], format: date }
+        status: { type: string, enum: [PLANNED, IN_PROGRESS, COMPLETED] }
+    CreateTask:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 2, maxLength: 180 }
+        dueDate: { type: [string, 'null'], format: date }
+    UpdateTask:
+      type: object
+      minProperties: 1
+      properties:
+        completed: { type: boolean }
+        dueDate: { type: [string, 'null'], format: date }

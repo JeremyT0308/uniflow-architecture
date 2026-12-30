@@ -1,16 +1,22 @@
-# ADR-0005: PostgreSQL como persistencia relacional
+# ADR-0005: PostgreSQL con propiedad lógica por servicio
 
-- **Estado:** Accepted para infraestructura local; propiedad de datos pendiente
+- **Estado:** Accepted para desarrollo local
 - **Fecha:** 2026-12-30
 
 ## Contexto
 
-Proyectos, tareas, integrantes y fechas límite tienen relaciones y restricciones consistentes. La persistencia debe ser fácil de levantar localmente.
+Proyectos, tareas y notificaciones necesitan persistencia relacional local. La solución debe mantener la propiedad de datos sin operar varios servidores PostgreSQL.
 
 ## Decisión
 
-Usar PostgreSQL 16 en Docker Compose como base relacional de desarrollo. En Fase 1 no hay conexión desde los servicios ni esquema de negocio.
+Usar un contenedor PostgreSQL 16 y una base `uniflow`. Project Service usa el esquema `projects` con el rol `uniflow_projects`; Notification Service usa `notifications` con `uniflow_notifications`. Se inicializan esquemas/roles por script. TypeORM 1 se usa consistentemente. `synchronize` queda activado solo para desarrollo local.
+
+## Alternativas consideradas
+
+- Una base completa por servicio: más aislamiento, pero más bases que mantener para el tamaño de la demo.
+- Un solo esquema y rol compartido: fácil, pero no hace evidente la propiedad ni limita acceso accidental.
+- Prisma: alternativa válida; TypeORM se eligió por integración directa con NestJS y por poder validar con repositorios por entidad.
 
 ## Consecuencias
 
-Da una base local reproducible y soporta consultas relacionales. Falta decidir si cada servicio tendrá base/esquema separado, migraciones, índices y estrategia de respaldo.
+Cada servicio conecta con su rol y esquema y no necesita consultar tablas ajenas. La base física sigue compartida. Antes de producción hay que reemplazar `synchronize` por migraciones y revisar credenciales/backup.

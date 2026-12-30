@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uniflow.example/schemas/project-risk-detected-v1.json",
+  "title": "ProjectRiskDetected v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "eventVersion", "occurredAt", "projectId", "projectName", "dueDate", "incompleteTasks", "totalTasks"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "const": "ProjectRiskDetected" },
+    "eventVersion": { "const": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "projectId": { "type": "string", "format": "uuid" },
+    "projectName": { "type": "string", "minLength": 1 },
+    "dueDate": { "type": "string", "format": "date" },
+    "incompleteTasks": { "type": "integer", "minimum": 0 },
+    "totalTasks": { "type": "integer", "minimum": 1 }
+  }
+}

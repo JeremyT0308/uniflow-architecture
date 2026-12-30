@@ -1,20 +1,22 @@
 # ADR-0002: RabbitMQ para eventos asíncronos
 
-- **Estado:** Proposed
+- **Estado:** Accepted para la demo local
 - **Fecha:** 2026-12-30
 
 ## Contexto
 
-Las alertas de riesgo no necesitan bloquear la respuesta de gestión de proyectos. La rúbrica pide cola cuando se usan microservicios.
+La detección de riesgo debe desacoplarse del procesamiento de la notificación y la rúbrica pide mensajería al usar servicios separados.
 
-## Propuesta
+## Decisión
 
-Usar RabbitMQ en Docker para una primera integración local. `ProjectRiskDetected` es el evento conceptual; Projects sería el productor y Notifications el consumidor. La infraestructura está preparada, pero el flujo todavía no está implementado.
+Project Service publica JSON versionado `ProjectRiskDetected` en el exchange topic durable `uniflow.events`, routing key `project.risk.detected.v1`. Notification Service consume la cola durable `project-risk-notifications`. La cola `project-risk-notifications.retry` espera 5 segundos y devuelve el mensaje al exchange principal; se permiten tres reintentos. Fallos de contrato o agotamiento van a `project-risk-notifications.dlq` por el exchange `uniflow.events.dlx`.
+
+## Alternativas consideradas
+
+- Llamada REST directa al servicio de notificaciones: acopla disponibilidad y tiempo de respuesta.
+- Kafka: descartado por operación adicional no justificada para un solo evento.
+- RabbitMQ local: elegido porque ya forma parte del entorno y cubre producer/consumer con bajo costo.
 
 ## Consecuencias
 
-El broker desacopla publicación y consumo y facilita reintentos según configuración posterior. Se debe acordar idempotencia, dead-lettering, confirmaciones, esquema/versionado y observabilidad antes de producción.
-
-## Pendiente
-
-Definir exchange, routing key, cola, política de reintentos y si Lambda consumirá directamente o a través de una integración administrada.
+La respuesta de proyectos no espera a que se genere la notificación. El consumidor confirma después de persistir; el `eventId` único ayuda a hacer idempotente el resultado. No hay outbox transaccional: si la publicación falla luego de persistir el cambio, puede faltar el evento y ese riesgo queda documentado.

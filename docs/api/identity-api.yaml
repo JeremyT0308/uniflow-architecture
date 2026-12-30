@@ -1,31 +1,53 @@
 openapi: 3.1.0
 info:
   title: UniFlow Identity API
-  version: 0.1.0
-  description: Contrato inicial. En Fase 1 solo está implementado el health check.
+  version: 0.2.0
+  description: Sesión provisional para la demo académica; no implementa autenticación de producción.
 servers:
   - url: http://localhost:3001
-tags:
-  - name: Health
+tags: [{ name: Identity }, { name: Health }]
 paths:
   /health:
     get:
       tags: [Health]
-      summary: Verifica que Identity Service responde
-      operationId: getIdentityHealth
+      operationId: identityHealth
       responses:
-        '200':
-          description: Servicio disponible
+        '200': { description: Servicio disponible }
+  /auth/login:
+    post:
+      tags: [Identity]
+      operationId: createDemoSession
+      summary: Crea una sesión local provisional
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginInput' }
+      responses:
+        '201':
+          description: Sesión de demostración creada
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/HealthStatus'
+              schema: { $ref: '#/components/schemas/LoginResult' }
+        '400': { description: Correo o contraseña inválidos }
 components:
   schemas:
-    HealthStatus:
+    LoginInput:
       type: object
-      required: [status, service, timestamp]
+      required: [email, password]
       properties:
-        status: { type: string, const: ok }
-        service: { type: string, const: identity-service }
-        timestamp: { type: string, format: date-time }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 1 }
+    LoginResult:
+      type: object
+      required: [sessionId, user, authentication]
+      properties:
+        sessionId: { type: string, format: uuid }
+        user:
+          type: object
+          required: [id, email, displayName]
+          properties:
+            id: { type: string }
+            email: { type: string, format: email }
+            displayName: { type: string }
+        authentication: { type: string, const: demo-only }

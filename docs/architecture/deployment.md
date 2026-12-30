@@ -1,38 +1,58 @@
-# Despliegue local inicial
+# Despliegue de Fase 2
 
-## Diagrama de despliegue
+## Desarrollo local
 
 ```mermaid
 flowchart TB
-  dev[Equipo de desarrollo / navegador]
-  subgraph host[Equipo local]
-    vite[Proceso Node: Vite<br/>localhost:5173]
-    subgraph apps[Procesos Node independientes]
-      id[Identity Service<br/>localhost:3001]
-      proj[Project Service<br/>localhost:3002]
-      notif[Notification Service<br/>localhost:3003]
-    end
-    subgraph docker[Docker Compose: uniflow-local]
-      pg[(PostgreSQL 16<br/>5432)]
-      rd[(Redis 7<br/>6379)]
-      rmq[(RabbitMQ 3<br/>5672 / 15672)]
+  subgraph workstation[Equipo local]
+    browser[Browser :5173]
+    vite[React/Vite :5173<br/>proceso Node]
+    gateway[API Gateway :8080<br/>proceso Node]
+    identity[Identity :3001<br/>proceso Node]
+    project[Project :3002<br/>proceso Node]
+    notification[Notification :3003<br/>proceso Node]
+    subgraph compose[Docker Compose]
+      postgres[(PostgreSQL 16<br/>5432)]
+      redis[(Redis 7<br/>6379)]
+      rabbit[(RabbitMQ<br/>5672 / 15672)]
+      rie[AWS Lambda Node 22 + RIE<br/>9000 → 8080]
     end
   end
-  dev --> vite
-  dev -. health checks .-> id
-  dev -. health checks .-> proj
-  dev -. health checks .-> notif
-  id -. conexión aún no configurada .-> pg
-  proj -. conexión aún no configurada .-> pg
-  notif -. conexión aún no configurada .-> rmq
+  browser --> vite
+  vite -->|/api proxy| gateway
+  gateway --> identity
+  gateway --> project
+  gateway --> notification
+  project --> postgres
+  notification --> postgres
+  project --> rabbit
+  rabbit --> notification
+  notification --> rie
 ```
 
-## Arranque y mantenimiento
+### Cómo se ejecutan las piezas
 
-1. Copiar `.env.example` a `.env` y mantener los valores solo en el equipo local.
-2. Ejecutar `docker compose up -d` para iniciar PostgreSQL, Redis y RabbitMQ.
-3. Ejecutar `npm install` y luego los scripts `npm run dev:*` requeridos.
-4. Consultar la consola RabbitMQ en `http://localhost:15672` con los valores locales del `.env`.
-5. Detener contenedores con `docker compose down`; para borrar datos locales usar `docker compose down -v`.
+- Docker Compose: PostgreSQL, Redis, RabbitMQ y el runtime de Lambda local.
+- Procesos Node en el host: Vite y los cuatro servicios NestJS/Node.
+- AWS/Railway: opciones futuras; en esta fase no hay despliegue público ni secretos cloud.
 
-No se incluye aún una topología pública. Railway/AWS y sus costos quedan pendientes de validar y documentados como propuesta en ADR-0007.
+### Inicio
+
+```powershell
+Copy-Item .env.example .env
+npm ci
+docker compose up -d --build
+npm run dev:identity
+npm run dev:projects
+npm run dev:notifications
+npm run dev:gateway
+npm run dev:frontend
+```
+
+Cada `npm run dev:*` se ejecuta en una terminal distinta. El primer Compose inicializa roles/esquemas PostgreSQL. El volumen existente se conserva al actualizar.
+
+### Cloud propuesto, aún no desplegado
+
+- Railway: validar costo y disponibilidad para frontend/backend y broker.
+- AWS: Lambda preparada en SAM; decidir API Gateway administrado y conexión con el broker.
+- No copiar las contraseñas de ejemplo a cloud. Revisar IAM, networking, reintentos, logs y costo antes de desplegar.
