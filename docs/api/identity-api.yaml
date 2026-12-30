@@ -1,0 +1,31 @@
+openapi: 3.1.0
+info:
+  title: UniFlow Identity API
+  version: 0.1.0
+  description: Contrato inicial. En Fase 1 solo está implementado el health check.
+servers:
+  - url: http://localhost:3001
+tags:
+  - name: Health
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Verifica que Identity Service responde
+      operationId: getIdentityHealth
+      responses:
+        '200':
+          description: Servicio disponible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status, service, timestamp]
+      properties:
+        status: { type: string, const: ok }
+        service: { type: string, const: identity-service }
+        timestamp: { type: string, format: date-time }
