@@ -1,58 +1,52 @@
-# Despliegue de Fase 2
-
-## Desarrollo local
+# Diagrama de despliegue local
 
 ```mermaid
 flowchart TB
-  subgraph workstation[Equipo local]
-    browser[Browser :5173]
-    vite[React/Vite :5173<br/>proceso Node]
-    gateway[API Gateway :8080<br/>proceso Node]
-    identity[Identity :3001<br/>proceso Node]
-    project[Project :3002<br/>proceso Node]
-    notification[Notification :3003<br/>proceso Node]
+  subgraph workstation[Equipo de desarrollo]
+    browser[Browser / Student]
+    subgraph node[Procesos Node locales]
+      frontend[Vite React :5173]
+      gateway[API Gateway BFF :8080]
+      identity[Identity Service :3001]
+      projects[Project Service :3002]
+      notifications[Notification Service :3003]
+    end
     subgraph compose[Docker Compose]
-      postgres[(PostgreSQL 16<br/>5432)]
-      redis[(Redis 7<br/>6379)]
-      rabbit[(RabbitMQ<br/>5672 / 15672)]
-      rie[AWS Lambda Node 22 + RIE<br/>9000 → 8080]
+      postgres[(PostgreSQL 16 :5432<br/>volumen postgres_data)]
+      redis[(Redis 7 :6379<br/>volumen redis_data)]
+      rabbit{{RabbitMQ :5672 / Management :15672<br/>volumen rabbitmq_data}}
+      lambda[AWS Lambda Node.js 22 + RIE :9000]
     end
   end
-  browser --> vite
-  vite -->|/api proxy| gateway
-  gateway --> identity
-  gateway --> project
-  gateway --> notification
-  project --> postgres
-  notification --> postgres
-  project --> rabbit
-  rabbit --> notification
-  notification --> rie
+
+  browser -->|same-origin /api| frontend
+  frontend -->|Vite proxy conserva /api| gateway
+  gateway -->|HTTP interno| identity
+  gateway -->|HTTP interno| projects
+  gateway -->|HTTP interno| notifications
+  projects -->|rol uniflow_projects| postgres
+  notifications -->|rol uniflow_notifications| postgres
+  projects -->|ProjectRiskDetected v1| rabbit
+  rabbit -->|cola durable y retry/DLQ| notifications
+  notifications -->|Invoke API local| lambda
 ```
 
-### Cómo se ejecutan las piezas
+## Despliegue que sí existe
 
-- Docker Compose: PostgreSQL, Redis, RabbitMQ y el runtime de Lambda local.
-- Procesos Node en el host: Vite y los cuatro servicios NestJS/Node.
-- AWS/Railway: opciones futuras; en esta fase no hay despliegue público ni secretos cloud.
+| Nodo | Puerto | Persistencia/alcance |
+|---|---:|---|
+| Frontend Vite | 5173 | Proceso Node; proxy a `/api` |
+| API Gateway / BFF | 8080 | Proceso Node; el frontend lo usa como única entrada |
+| Identity Service | 3001 | Proceso Node; sesión demo sin base |
+| Project Service | 3002 | Proceso Node; usa `projects` con rol `uniflow_projects` |
+| Notification Service | 3003 | Proceso Node; usa `notifications` con rol `uniflow_notifications` |
+| PostgreSQL | 5432 | Contenedor único y volumen Docker |
+| Redis | 6379 | Contenedor y volumen; aplicación aún no lo usa |
+| RabbitMQ AMQP / UI | 5672 / 15672 | Contenedor y volumen; un broker |
+| Lambda RIE | 9000 | Contenedor Node.js 22; no es un endpoint AWS |
 
-### Inicio
+El binding actual de Node es `127.0.0.1`, apropiado para procesos locales. Para separar los servicios en una red Docker o proveedor cloud debe cambiarse a binding interno accesible y aplicarse firewall/red privada. No hay balanceador ni réplicas en el despliegue local.
 
-```powershell
-Copy-Item .env.example .env
-npm ci
-docker compose up -d --build
-npm run dev:identity
-npm run dev:projects
-npm run dev:notifications
-npm run dev:gateway
-npm run dev:frontend
-```
+## Recursos cloud
 
-Cada `npm run dev:*` se ejecuta en una terminal distinta. El primer Compose inicializa roles/esquemas PostgreSQL. El volumen existente se conserva al actualizar.
-
-### Cloud propuesto, aún no desplegado
-
-- Railway: validar costo y disponibilidad para frontend/backend y broker.
-- AWS: Lambda preparada en SAM; decidir API Gateway administrado y conexión con el broker.
-- No copiar las contraseñas de ejemplo a cloud. Revisar IAM, networking, reintentos, logs y costo antes de desplegar.
+La plantilla SAM de Lambda está preparada para un despliegue manual, pero ningún recurso cloud forma parte de este diagrama ni se ha creado. Railway, AWS API Gateway, la ubicación del broker y una base administrada siguen pendientes de cotización y selección.

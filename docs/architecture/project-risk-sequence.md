@@ -1,46 +1,51 @@
 # Secuencia — ProjectRiskDetected
 
+El ejemplo usa la creación de una tarea pendiente en un proyecto con fecha cercana. El POST responde cuando Project Service confirma la publicación; Notification Service persiste la alerta después y la UI puede volver a consultar `GET /api/notifications`.
+
 ```mermaid
 sequenceDiagram
-  actor Student as Estudiante
-  participant UI as React UI
-  participant GW as API Gateway
+  autonumber
+  actor Student
+  participant UI as Frontend
+  participant GW as API Gateway / BFF
   participant PS as Project Service
-  participant DBP as PostgreSQL / projects
-  participant RMQ as RabbitMQ
+  participant PG as PostgreSQL
+  participant MQ as RabbitMQ
   participant NS as Notification Service
-  participant Lambda as Lambda Runtime Emulator
-  participant DBN as PostgreSQL / notifications
+  participant Lambda as Notification Lambda
 
-  Student->>UI: Crear proyecto con vencimiento cercano
-  UI->>GW: POST /projects
-  GW->>PS: POST /projects
-  PS->>DBP: Insert project
-  DBP-->>PS: Project
-  PS-->>GW: 201 Project
-  GW-->>UI: 201 Project
-  Student->>UI: Crear tarea pendiente
-  UI->>GW: POST /projects/{id}/tasks
-  GW->>PS: POST /projects/{id}/tasks
-  PS->>DBP: Insert task y leer tareas del proyecto
-  DBP-->>PS: Tasks
-  PS->>PS: Regla de riesgo: <= 3 días y >= 50% pendientes
-  PS->>RMQ: Publish ProjectRiskDetected v1
+  Student->>UI: Crea tarea pendiente
+  UI->>GW: POST /api/projects/{id}/tasks + x-request-id
+  GW->>PS: POST /projects/{id}/tasks + x-request-id
+  PS->>PG: INSERT task
+  PG-->>PS: task + version 1
+  PS->>PS: RiskDetector evalúa fecha y proporción incompleta
+  alt Se detecta riesgo
+    PS->>MQ: Publica ProjectRiskDetected v1 + correlationId
+    MQ-->>PS: publisher confirm
+  else No se detecta riesgo
+    PS->>PS: No publica evento
+  end
   PS-->>GW: 201 Task
-  GW-->>UI: 201 Task
-  RMQ-->>NS: Consume project-risk-notifications
-  NS->>Lambda: Invoke handler con JSON v1
-  Lambda-->>NS: Notification draft
-  NS->>DBN: Upsert por eventId
-  DBN-->>NS: Notification
-  NS-->>RMQ: Ack después de persistir
-  Student->>UI: Revisar resumen/alertas
-  UI->>GW: GET /notifications
+  GW-->>UI: 201 Task + x-request-id
+  MQ->>NS: Entrega project-risk-notifications
+  NS->>Lambda: Invoke con el evento
+  Lambda-->>NS: NotificationDraft
+  NS->>PG: Upsert notification por eventId
+  PG-->>NS: Notificación persistida
+  NS-->>MQ: ack
+  UI->>GW: GET /api/notifications
   GW->>NS: GET /notifications
-  NS->>DBN: Read últimas 50
-  DBN-->>NS: Notifications
-  NS-->>GW: 200 Notifications
-  GW-->>UI: 200 Notifications
+  NS->>PG: SELECT últimas 50
+  PG-->>NS: Notificaciones
+  NS-->>GW: 200 JSON
+  GW-->>UI: 200 JSON
 ```
 
-Las fallas transitorias de generación/persistencia pasan por una cola de retry con TTL de cinco segundos, hasta tres intentos. Los mensajes inválidos o que agotan intentos se publican en la DLQ.
+## Fallo y consistencia
+
+- Si RabbitMQ está disponible, el publisher espera confirmación antes de responder al cliente.
+- La escritura PostgreSQL y la publicación no forman una transacción distribuida. Si RabbitMQ falla después del INSERT, la tarea queda guardada y el evento puede faltar; no hay outbox transaccional en esta fase.
+- Si Lambda o la persistencia de notificación falla, el consumer republica con contador de retry y delay fijo de 5 segundos. Tras tres reintentos, el mensaje va a la DLQ.
+- `eventId` único hace idempotente el upsert si un mensaje se entrega más de una vez.
+- `x-request-id` enlaza la solicitud del navegador con los logs de Gateway y servicios HTTP. El evento conserva su propio `eventId`, que se usa en logs de RabbitMQ y Lambda.

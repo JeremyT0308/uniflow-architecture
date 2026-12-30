@@ -9,7 +9,7 @@ El frontend necesita consumir Identity, Projects y Notifications sin acoplarse a
 
 ## Decisión
 
-Implementar un gateway NestJS en `localhost:8080`. Expone `/health`, `/auth/login`, rutas `/projects` y `/notifications`; reenvía cada ruta al servicio dueño. Vite envía `/api/*` al Gateway y elimina el prefijo antes de reenviar. El navegador no apunta a servicios internos.
+Implementar API Gateway/BFF NestJS en `localhost:8080` con prefijo público `/api`: `/api/health`, `/api/auth/login`, `/api/projects`, `/api/projects/{id}`, tareas y `/api/notifications`. Vite hace proxy conservando `/api`; el Gateway elimina el prefijo al enrutar a paths internos de Identity, Project y Notification. El navegador no apunta a servicios internos.
 
 ## Alternativas consideradas
 
@@ -19,4 +19,4 @@ Implementar un gateway NestJS en `localhost:8080`. Expone `/health`, `/auth/logi
 
 ## Consecuencias
 
-El Gateway centraliza routing y una comprobación agregada de salud. Introduce un proceso que debe estar levantado. Los contratos documentan la interfaz externa. Migrar a AWS requiere decidir despliegue y políticas de auth/CORS/quotas.
+El Gateway centraliza routing, CORS allowlist, headers de seguridad y requestId HTTP. Introduce un proceso que debe estar levantado. OpenAPI documenta el path externo. CORS se limita a orígenes configurados; el login demo no autoriza requests. Migrar requiere una URL/ingress real, auth, TLS, cuotas y health/readiness de dependencias.

@@ -1,40 +1,43 @@
 # UniFlow — Arquitectura de Software
 
-Proyecto académico para **ISWZ2202 — Diseño y Arquitectura de Software**. UniFlow organiza proyectos y tareas de estudiantes y procesa alertas de riesgo de forma asíncrona.
+Proyecto académico para **ISWZ2202 — Diseño y Arquitectura de Software**.
 
 ## Fase actual
 
-**Fase 2 — arquitectura local ejecutable mínima.** El frontend entra al backend solo por API Gateway. Project Service persiste proyectos/tareas, detecta riesgo y publica un evento. Notification Service consume el evento, invoca un handler en runtime Lambda local y guarda la notificación generada.
+**Fase 3 — cierre arquitectónico y preparación de entrega.** El navegador llama al API Gateway/BFF por `/api`. Project Service persiste proyectos/tareas, aplica control optimista al actualizar tareas y publica `ProjectRiskDetected`. Notification Service consume RabbitMQ, invoca una función Lambda y persiste el resultado.
 
 ```mermaid
 flowchart LR
-  UI[React + Vite] -->|/api| GW[API Gateway :8080]
+  UI[React + Vite] -->|/api| GW[API Gateway / BFF :8080]
   GW --> ID[Identity :3001]
   GW --> PS[Project Service :3002]
   GW --> NS[Notification Service :3003]
   PS -->|projects schema| PG[(PostgreSQL)]
   PS -->|ProjectRiskDetected v1| MQ[RabbitMQ]
   MQ --> NS
-  NS -->|Invoke API local| L[AWS Lambda Node 22 + RIE]
+  NS -->|RIE local o AWS SDK preparado| L[Notification Lambda]
   NS -->|notifications schema| PG
 ```
 
-Los diagramas C4, despliegue y secuencia están en [docs/architecture](docs/architecture/). Las decisiones están en [docs/adr](docs/adr/); los contratos OpenAPI y el esquema del evento están en [docs/api](docs/api/).
+Los diagramas C4, secuencia, despliegue y guías están en [docs/architecture](docs/architecture/). Las decisiones están en [docs/adr](docs/adr/); los contratos OpenAPI están en [docs/api](docs/api/).
 
-## Stack
+## Stack y estado
 
-- React, Vite, TypeScript.
-- NestJS, TypeScript, TypeORM 1 y PostgreSQL 16.
-- Docker Compose: PostgreSQL, Redis, RabbitMQ y runtime Lambda local (RIE).
-- RabbitMQ `uniflow.events` → `project-risk-notifications`.
-- Node test runner + `tsx`, ESLint y GitHub Actions.
+- React, Vite y TypeScript.
+- NestJS y TypeORM sobre PostgreSQL 16.
+- Docker Compose: PostgreSQL, Redis, RabbitMQ y Lambda Runtime Interface Emulator.
+- RabbitMQ con exchange, consumer, retry, DLQ y eventos versionados.
+- OCC en tareas mediante `version` y respuesta 409 por conflicto.
+- JSON logs y `x-request-id` propagado por el Gateway; `eventId` identifica el procesamiento asíncrono.
+- GitHub Actions hace CI (lint, tests, build y configuración Compose). CD está documentada, pero inactiva.
+- No se despliegan recursos cloud; Redis se levanta pero no tiene tráfico.
 
 ## Requisitos
 
 - Node.js 22+ y npm.
 - Docker Desktop con Docker Compose en modo Linux.
 
-## Inicio
+## Inicio local
 
 ```powershell
 Copy-Item .env.example .env
@@ -42,7 +45,7 @@ npm ci
 docker compose up -d --build
 ```
 
-Abre cinco terminales adicionales desde la raíz del repositorio y ejecuta:
+En terminales separadas desde la raíz, ejecuta:
 
 ```powershell
 npm run dev:identity
@@ -52,70 +55,46 @@ npm run dev:gateway
 npm run dev:frontend
 ```
 
-Cada comando se queda en primer plano; usa una terminal por proceso. El frontend abre en `http://localhost:5173`. El proxy de Vite reenvía `/api/*` al Gateway en `http://localhost:8080`.
+La UI abre en `http://localhost:5173`; Vite conserva `/api` al reenviar al Gateway en `http://localhost:8080`. El endpoint agregado es `GET http://localhost:8080/api/health`.
 
-El login es provisional: cualquier email válido con contraseña no vacía obtiene un `sessionId` local. No es una autenticación segura ni hay usuarios persistidos.
+El login es provisional: cualquier email válido y contraseña no vacía reciben un `sessionId` local, que no es validado como autorización. No es autenticación de producción.
 
 ## Demostración end-to-end
 
-1. Inicia sesión y crea un proyecto con fecha de entrega dentro de los próximos tres días.
-2. Agrega una tarea pendiente desde el detalle. Con una tarea, el 100% queda pendiente y cumple la regla.
-3. Project Service publica `ProjectRiskDetected` v1.
-4. RabbitMQ entrega a Notification Service, que invoca Lambda RIE y persiste el borrador.
-5. El dashboard y `/api/notifications` muestran la alerta.
+1. Crear un proyecto con entrega dentro de tres días.
+2. Crear tarea pendiente. Con una tarea, 100% incompleta satisface la regla.
+3. Project Service publica `ProjectRiskDetected` v1 y el broker confirma el mensaje.
+4. Notification Service consume, invoca Lambda RIE, persiste por `eventId` y ackea.
+5. Consultar `GET /api/notifications` o verla desde la UI.
 
-Regla de riesgo: fecha de entrega entre hoy y los próximos tres días inclusive, al menos una tarea y 50% o más incompletas.
+La regla usa una fecha de entrega entre hoy y los siguientes tres días, inclusive, y al menos 50% de tareas incompletas.
 
-## Verificación y utilidades
+## Calidad y utilidades
 
 ```powershell
+npm ci
 npm run lint
 npm test
 npm run build
-npm audit --audit-level=low
-docker compose ps
+npm run perf:baseline
+docker compose config
+docker compose up -d
 ```
 
-Health: Gateway `http://localhost:8080/health`; Identity `:3001/health`; Projects `:3002/health`; Notifications `:3003/health`.
+`npm test` también valida que los cuatro contratos OpenAPI 3.1 coincidan con el inventario de rutas. `perf:baseline` crea 10 proyectos marcados para medir POST; la salida incluye una sentencia para limpiar ese run exacto en una base local de prueba.
 
-RabbitMQ Management: `http://localhost:15672`. Lambda RIE: `localhost:9000`. `GET /notifications` permite observar el resultado persistido.
+RabbitMQ Management: `http://localhost:15672`. Lambda RIE: `localhost:9000`. Para inspeccionar logs estructurados, leer stdout de procesos Node y `docker compose logs notification-lambda`.
 
-## Componentes y puertos
+## Documentación
 
-| Componente | Puerto | Ejecución |
-|---|---:|---|
-| Frontend Vite | 5173 | Node local |
-| API Gateway | 8080 | Node local |
-| Identity Service | 3001 | Node local |
-| Project Service | 3002 | Node local |
-| Notification Service | 3003 | Node local |
-| PostgreSQL | 5432 | Docker |
-| Redis | 6379 | Docker, reservado |
-| RabbitMQ AMQP / Management | 5672 / 15672 | Docker |
-| Lambda Runtime Interface Emulator | 9000 | Docker, imagen AWS Lambda Node 22 |
+- [Revisión arquitectónica](docs/architecture/architecture-review.md)
+- [C4 Context](docs/architecture/c4-context.md), [Container](docs/architecture/c4-container.md) y [Component](docs/architecture/c4-component-project.md)
+- [Despliegue local](docs/architecture/deployment.md) y [secuencia de riesgo](docs/architecture/project-risk-sequence.md)
+- [IcePanel](docs/architecture/icepanel-import-guide.md) y [SwaggerHub](docs/api/swaggerhub.md)
+- [Índices](docs/architecture/indexing.md), [concurrencia](docs/architecture/concurrency.md), [cache](docs/architecture/cache.md), [performance](docs/architecture/performance.md)
+- [Disponibilidad](docs/architecture/availability.md), [escalabilidad](docs/architecture/scalability.md), [costo](docs/architecture/cost.md), [observabilidad](docs/architecture/observability.md) y [seguridad](docs/architecture/security.md)
+- [Integración Lambda/RabbitMQ](docs/architecture/lambda-integration.md), [deploy AWS Lambda preparado](docs/deployment/aws-lambda.md), [CI/CD](docs/deployment/cicd.md)
 
-## Propiedad y operación de datos
+## Límites para producción
 
-Se usa una instancia y base `uniflow`, con esquemas y roles locales separados: `projects`/`uniflow_projects` y `notifications`/`uniflow_notifications`. Identity no guarda usuarios. TypeORM `synchronize` solo se activa en desarrollo local; para producción se requieren migraciones.
-
-Redis está levantado, pero no participa en el flujo. Se medirá `GET /projects` y se revisará invalidación antes de habilitar Cache-Aside.
-
-## Estructura
-
-```text
-apps/frontend/                  React UI
-packages/contracts/             contrato versionado ProjectRiskDetected
-services/api-gateway/           routing REST central
-services/identity-service/      sesión de demo
-services/project-service/       proyectos, tareas y productor del evento
-services/notification-service/  consumidor, invocador Lambda y persistencia
-services/notification-lambda/   handler y plantilla SAM
-infrastructure/postgres/init/   roles y esquemas iniciales
-docs/architecture/              C4, despliegue y secuencia
-docs/adr/                       decisiones y alternativas
-docs/api/                       OpenAPI 3.1 y JSON Schema
-```
-
-## Límites pendientes
-
-No se desplegaron recursos cloud. Falta adaptar la invocación local a AWS Lambda firmada, seleccionar source mapping del broker, configurar IAM y validar Railway/AWS/costos. No se implementó outbox transaccional, auth real ni cache. SwaggerHub/IcePanel remotos se completan cuando se defina acceso/cuenta.
+No hay proveedor, dominio, alta disponibilidad ni CD elegido. Se requiere identidad real, migrations, secrets externos, red privada, backup/restore, monitor de DLQ, adaptación de CORS/bindings y cotización de componentes permanentes. El template SAM no se ha desplegado.

@@ -1,57 +1,40 @@
-# UniFlow — arquitectura ejecutable mínima
+# UniFlow — arquitectura implementada
 
-## C4 — Contexto
+UniFlow es una aplicación académica donde el frontend usa un API Gateway/BFF NestJS como única entrada. Los servicios conservan la propiedad de sus datos y se comunican de forma síncrona por REST o asíncrona mediante RabbitMQ cuando se detecta riesgo.
 
-```mermaid
-flowchart LR
-  student[Persona: Estudiante<br/>Administra proyectos y tareas]
-  uniflow[Software System: UniFlow<br/>Organización y alertas de proyectos académicos]
-  student -->|inicia sesión, crea proyectos, tareas y revisa alertas| uniflow
-```
+## Diagramas
 
-## C4 — Contenedores
+- [C4 Context](c4-context.md)
+- [C4 Container](c4-container.md)
+- [C4 Component — Project Service](c4-component-project.md)
+- [Despliegue local](deployment.md)
+- [Secuencia ProjectRiskDetected](project-risk-sequence.md)
+- [Guía de modelado en IcePanel](icepanel-import-guide.md)
 
-```mermaid
-flowchart LR
-  browser[Browser / estudiante]
-  frontend[Frontend React + Vite]
-  gateway[API Gateway<br/>NestJS :8080]
-  identity[Identity Service<br/>NestJS :3001]
-  projects[Project Service<br/>NestJS :3002]
-  notifications[Notification Service<br/>NestJS :3003]
-  postgres[(PostgreSQL 16<br/>uniflow DB)]
-  redis[(Redis 7<br/>levantado, sin uso)]
-  rabbit{{RabbitMQ<br/>topic exchange + queues}}
-  lambda[AWS Lambda Node.js 22<br/>runtime emulator local]
+## Estilos y patrones
 
-  browser -->|HTTP /api| frontend
-  frontend -->|Vite proxy → REST| gateway
-  gateway -->|REST| identity
-  gateway -->|REST| projects
-  gateway -->|REST| notifications
-  projects -->|rol uniflow_projects<br/>schema projects| postgres
-  notifications -->|rol uniflow_notifications<br/>schema notifications| postgres
-  projects -->|publish uniflow.events<br/>project.risk.detected.v1| rabbit
-  rabbit -->|consume project-risk-notifications| notifications
-  notifications -->|Lambda Invoke API local :9000| lambda
-  redis -. reservado para decisión de cache .- projects
-```
+- **API Gateway / BFF:** Gateway centraliza el path público `/api` y enruta a Identity, Project y Notification. Vite hace proxy en desarrollo y conserva el prefijo.
+- **Arquitectura en capas:** Controller → Service → Repository → Entity/TypeORM en Project y Notification.
+- **Propiedad de datos por servicio:** una instancia PostgreSQL local, esquemas/roles separados; sin joins entre dominios.
+- **Event-Driven Producer/Consumer:** Project publica `ProjectRiskDetected` v1 en `uniflow.events` y Notification consume `project-risk-notifications`, con retry y DLQ.
+- **Serverless:** Notification invoca un handler AWS Lambda. En local se usa el Runtime Interface Emulator; para AWS se prepara invocación autenticada por SDK desde Notification Service.
+- **Optimistic Concurrency Control:** una tarea se actualiza con `expectedVersion`; SQL cambia la fila solo si la versión coincide y, de otro modo, la API responde 409.
+- **Cache-Aside:** Redis está levantado pero no conectado. `GET /api/projects` se medirá antes de decidir si necesita cache.
 
-Los límites de datos se separan por esquema y rol dentro de un PostgreSQL local. Identity mantiene login de demostración sin persistencia. Redis no interviene en requests.
+## Topología local
 
-## Estilos y patrones implementados
+React/Vite, Gateway, Identity, Project y Notification corren como procesos Node en el host. PostgreSQL, Redis, RabbitMQ y Lambda RIE corren en Docker Compose. No hay balanceador, alta disponibilidad, despliegue cloud ni infraestructura de producción.
 
-- **API Gateway:** el navegador solicita `/api` al proxy Vite y llega al Gateway NestJS. El Gateway enruta según dueño del recurso.
-- **Layered Architecture / Repository:** controllers validan/enrutan, services aplican lógica, repositories envuelven TypeORM y entidades representan tablas.
-- **Producer/Consumer y Event-Driven:** Project Service publica `ProjectRiskDetected` y Notification Service lo consume.
-- **Serverless:** el consumidor invoca un handler real dentro de la imagen oficial AWS Lambda Node.js 22 con Runtime Interface Emulator; la función genera un borrador de notificación que el servicio persiste.
-- **Propiedad lógica de datos:** cada servicio conecta con un rol y esquema propio. No se realizan joins entre servicios.
-- **Cache-Aside:** diferido. Se medirán latencias de `GET /projects` antes de introducir cache e invalidación.
+## Documentación complementaria
 
-## Contrato de riesgo
-
-Un proyecto se marca en riesgo cuando tiene fecha de entrega entre hoy y los siguientes tres días inclusive, al menos una tarea y al menos 50% de las tareas incompletas. El evento versionado está en `docs/api/project-risk-detected.schema.json`. Una alerta nueva puede publicarse después de cada mutación que vuelva a cumplir la regla; el consumidor usa `eventId` como clave de idempotencia.
-
-## Ejecución cloud
-
-No hay despliegue público. `services/notification-lambda/template.yaml` prepara el handler para AWS SAM; falta elegir la integración cloud del broker y el método de invocación firmado. Railway sigue siendo una opción a validar por costo y soporte del broker.
+- [Revisión arquitectónica](architecture-review.md)
+- [Índices](indexing.md)
+- [Concurrencia](concurrency.md)
+- [Caché](cache.md)
+- [Performance](performance.md)
+- [Escalabilidad](scalability.md)
+- [Disponibilidad](availability.md)
+- [Costo](cost.md)
+- [Integración Lambda/RabbitMQ](lambda-integration.md)
+- [Observabilidad](observability.md)
+- [Seguridad mínima](security.md)
