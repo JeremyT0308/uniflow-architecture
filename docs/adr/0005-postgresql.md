@@ -9,7 +9,7 @@ Proyectos, tareas y notificaciones necesitan persistencia relacional local. La s
 
 ## Decisión
 
-Usar un contenedor PostgreSQL 16 y una base `uniflow`. Project Service usa el esquema `projects` con el rol `uniflow_projects`; Notification Service usa `notifications` con `uniflow_notifications`. Se inicializan esquemas/roles por script. TypeORM 1 se usa consistentemente. `synchronize` queda activado solo para desarrollo local.
+Usar un contenedor PostgreSQL 16 y una base `uniflow`. Project Service usa el esquema `projects` con el rol `uniflow_projects`; Notification Service usa `notifications` con `uniflow_notifications`. Se inicializan esquemas/roles por script. TypeORM 1 se usa consistentemente. En local, `synchronize` puede crear tablas y `tasks.version`; las consultas justifican índices en `tasks.project_id` y orden por `created_at` de proyectos/notificaciones.
 
 ## Alternativas consideradas
 
@@ -19,4 +19,4 @@ Usar un contenedor PostgreSQL 16 y una base `uniflow`. Project Service usa el es
 
 ## Consecuencias
 
-Cada servicio conecta con su rol y esquema y no necesita consultar tablas ajenas. La base física sigue compartida. Antes de producción hay que reemplazar `synchronize` por migraciones y revisar credenciales/backup.
+Cada servicio conecta con su rol y esquema y no necesita consultar tablas ajenas. La base física sigue compartida. Antes de producción hay que reemplazar `synchronize` por migrations, aplicar backup/restore y medir índices con cardinalidad real.

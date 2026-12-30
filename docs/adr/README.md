@@ -12,3 +12,6 @@ Los ADR registran decisiones acotadas y su estado. `Proposed` significa que exis
 - [ADR-0008: propiedad de datos](0008-data-ownership.md)
 - [ADR-0009: evento de riesgo](0009-event-driven-risk.md)
 - [ADR-0010: cache aplazada](0010-cache.md)
+- [ADR-0011: concurrencia optimista en tareas](0011-optimistic-concurrency.md)
+- [ADR-0012: Notification Service invoca Lambda](0012-lambda-integration.md)
+- [ADR-0013: índices respaldados por consultas](0013-indexing.md)
