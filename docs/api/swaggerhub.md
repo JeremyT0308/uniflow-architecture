@@ -1,24 +1,19 @@
-# Contratos preparados para SwaggerHub
+# Importación manual en SwaggerHub
 
-Los cuatro contratos OpenAPI 3.1 del repositorio reflejan las rutas implementadas y se validan con scripts/validate-openapi.mjs. Están listos para importación manual si la evaluación lo solicita.
+Los contratos OpenAPI 3.1 están validados localmente. No se conectó una cuenta ni se publicó una definición. SwaggerHub se usa solo si el equipo decide importar los YAML manualmente.
 
-No hay una cuenta SwaggerHub conectada y estos contratos no se publicaron en un workspace externo. La entrega local no depende de SwaggerHub.
+## Pasos
 
-## Archivos
+1. Abrir SwaggerHub desde el navegador con la cuenta del equipo; Codex no accede ni solicita credenciales.
+2. Elegir **Create New API** y la opción de importar una definición OpenAPI/YAML.
+3. Seleccionar un archivo de la lista y mantener su versión `0.3.0` y el servidor `localhost`.
+4. Repetir la importación como cuatro definiciones separadas. Detenerse en el borrador; la publicación o el compartir requieren autorización explícita.
 
-- docs/api/api-gateway.yaml: contrato público REST del Gateway; base local http://localhost:8080.
-- docs/api/identity-api.yaml: contrato interno de Identity.
-- docs/api/project-api.yaml: contrato interno de Projects, incluida concurrencia optimista.
-- docs/api/notification-api.yaml: contrato interno de Notifications.
+| Definición | Archivo | Servidor local |
+|---|---|---|
+| API Gateway | `docs/api/api-gateway.yaml` | `http://localhost:8080` |
+| Identity | `docs/api/identity-api.yaml` | `http://localhost:3001` |
+| Project | `docs/api/project-api.yaml` | `http://localhost:3002` |
+| Notification | `docs/api/notification-api.yaml` | `http://localhost:3003` |
 
-## Comprobación local
-
-Desde la raíz:
-
-~~~
-npm test
-~~~
-
-La suite valida OpenAPI, operationIds, tags y respuestas esperadas. Para revisar qué importa un docente, cargar cada archivo YAML como una definición separada y conservar info.version 0.3.0. El Gateway es la interfaz que corresponde a la UI; los contratos internos sirven como referencia de arquitectura y deben identificarse como internos.
-
-No publicar credenciales, tokens ni hosts locales como si fueran endpoints públicos. No se registra URL de SwaggerHub porque no existe publicación remota.
+Antes de importar, ejecutar `npm run validate:openapi`. El Gateway es el contrato del frontend; los otros tres describen APIs internas locales.

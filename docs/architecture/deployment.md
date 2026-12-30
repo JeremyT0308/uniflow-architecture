@@ -49,6 +49,10 @@ flowchart TB
 
 Todo permanece en el equipo; el RIE emula el runtime Lambda sin crear una función AWS ni recursos cloud.
 
+## Alcance de red
+
+La demo se abre por `localhost`. Los servicios NestJS enlazan `127.0.0.1`, pero el comando actual de Vite usa `--host 0.0.0.0` y los puertos de Compose no restringen explícitamente la interfaz host; por ello la UI y los puertos publicados pueden ser alcanzables desde otros equipos de la red local, según el firewall. No hay dominio, hosting ni ingress público configurado.
+
 ## Arranque
 
 ~~~powershell

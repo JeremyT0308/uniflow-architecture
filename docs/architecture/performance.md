@@ -13,6 +13,7 @@ Corrida local reproducible del 2026-12-30 a las 03:36 UTC, Node `v24.18.0`, host
 | Fecha | GET p50 / p95 / p99 (ms) | GET req/s | POST p50 / p95 / p99 (ms) | POST req/s | Entorno |
 |---|---|---:|---|---:|---|
 | 2026-12-30 03:36 UTC | 13.28 / 24.82 / 24.82 | 73.26 | 16.60 / 33.35 / 33.35 | 55.53 | Node 24.18.0, Windows + Docker Desktop; 10 samples/endpoint |
+| 2026-12-30 05:16 UTC | 13.83 / 18.32 / 18.32 | 77.17 | 28.33 / 50.44 / 50.44 | 35.37 | Node 24.18.0, Windows + Docker Desktop; 10 samples/endpoint; dataset local no controlado |
 
 ## Interpretación y límites
 
@@ -21,3 +22,4 @@ Corrida local reproducible del 2026-12-30 a las 03:36 UTC, Node `v24.18.0`, host
 - `GET /projects` devuelve todas las filas y sus tareas; no hay paginación. El resultado deja de ser representativo si el dataset crece mucho.
 - No se implementó cache. Esta medición es baseline sin Redis; la comparación con cache queda aplazada hasta que una carga repetida real justifique invalidación y costo.
 - No afirmar SLA ni capacidad máxima a partir de esta prueba. Para capacidad, repetir con datos controlados y concurrencia creciente en entorno separado.
+- La corrida final deja eliminados sus 10 proyectos `uniflow-perf-baseline-<runId>-*`; no se conservaron registros temporales de la medición.

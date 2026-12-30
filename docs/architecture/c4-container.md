@@ -14,7 +14,7 @@ C4Container
     ContainerDb(postgres, "PostgreSQL", "PostgreSQL 16 en Docker", "Instancia local con schemas y roles por dueño")
     Container(redis, "Redis", "Redis 7 en Docker", "Disponible localmente; la aplicación no lo usa")
     Container(rabbit, "RabbitMQ", "RabbitMQ 3 en Docker", "Exchange, cola durable, retry y DLQ")
-    Container(lambda, "Notification Lambda handler", "Node.js 22 + AWS Lambda RIE en Docker", "Emula localmente el runtime Lambda; no existe una función AWS desplegada")
+    Container(lambda, "Lambda RIE", "AWS Lambda Runtime Interface Emulator + Node.js 22 en Docker", "Ejecuta localmente el handler de notificaciones; no existe una función desplegada")
   }
 
   Rel(student, frontend, "Usa en el equipo local", "HTTP")

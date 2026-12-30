@@ -1,56 +1,53 @@
-# Mapeo de la rúbrica a evidencia del repositorio
+# Mapeo final de la rúbrica
 
-La solución que se entrega corre en un equipo local. Los estados distinguen comportamiento implementado de análisis documental; no se presenta infraestructura futura como desplegada.
+Los estados tienen un significado único: **Implementado** describe comportamiento ejecutable; **Analizado/documentado** describe evidencia o decisión sin implementación de la capacidad; **Fuera del alcance** identifica trabajo que la entrega local no realiza.
 
-| Requisito | Evidencia concreta | Estado |
+| Requisito | Estado | Evidencia y límite preciso |
 |---|---|---|
-| Al menos tres aplicaciones | services/identity-service, services/project-service y services/notification-service | Implementado |
-| Frontend | apps/frontend; React/Vite llama solo al Gateway | Implementado |
-| Docker | compose.yaml levanta PostgreSQL, Redis, RabbitMQ y Lambda RIE; volúmenes y healthchecks | Implementado |
-| API Gateway | services/api-gateway; NestJS BFF con prefijo /api y proxy a tres servicios | Implementado |
-| REST | Controladores Gateway/servicios y contratos docs/api/*.yaml | Implementado |
-| Swagger/OpenAPI | Cuatro contratos OpenAPI 3.1; scripts/validate-openapi.mjs valida esquemas e inventario de rutas | Listo para importar; no publicado en SwaggerHub |
-| Serverless | services/notification-lambda/handler.js corre en el contenedor RIE; Notification Service invoca el endpoint local y registra logs | Implementado localmente |
-| Message Queue | ProjectRiskDetected v1, exchange y cola en RabbitMQ; publisher y consumer del evento | Implementado localmente |
-| Retry y DLQ | Notification Service configura reintentos, retry queue y DLQ; docs/architecture/availability.md | Implementado y documentado |
-| Idempotencia | Notification persiste por eventId y evita notificaciones duplicadas | Implementado |
-| Persistencia | PostgreSQL local, schemas/roles projects y notifications, entidades TypeORM y datos persistentes | Implementado |
-| Indexación | Índice tasks.project_id, projects.created_at y notifications.created_at; docs/architecture/indexing.md | Implementado y justificado |
-| Cache | Redis local en Compose; no recibe tráfico. docs/architecture/cache.md explica Cache-Aside e invalidación candidata | Aplazada por falta de evidencia de carga |
-| Concurrencia | Task version, expectedVersion, UPDATE condicional y HTTP 409; test/projects.service.spec.ts | Implementado y probado |
-| C4 Context/Container/Component | docs/architecture/c4-context.md, c4-container.md y c4-component-project.md | Documentado |
-| IcePanel | docs/architecture/icepanel-import-guide.md refleja los elementos C4 locales | Guía lista; no hay modelo remoto |
-| Infraestructura y despliegue | docs/architecture/deployment.md representa procesos Node y dependencias Docker Compose | Implementado y documentado |
-| Balanceo | docs/architecture/scalability.md separa el despliegue local de una topología horizontal conceptual | Analizado; no implementado |
-| Redundancia | docs/architecture/availability.md describe puntos únicos de fallo y recuperación | Analizado; no hay HA |
-| Disponibilidad | docs/architecture/availability.md cubre caída de servicios, RabbitMQ, RIE, PostgreSQL y DLQ | Analizado |
-| Latencia | docs/architecture/performance.md registra muestras reales de GET y POST | Medido localmente |
-| Performance | scripts/benchmark-api.mjs produce p50/p95/p99 y throughput reproducibles | Implementado |
-| Costo | docs/architecture/cost.md declara $0 en servicios cloud porque el sistema no crea recursos externos | Documentado |
-| CI | .github/workflows/ci.yml corre npm ci, lint, test, build y validación de Compose | Implementado |
-| CD | docs/deployment/cicd.md aclara que no hay despliegue cloud | Fuera del alcance |
-| Monitoreo | /health, logs JSON, x-request-id, correlationId RabbitMQ y logs del handler RIE | Implementado localmente |
-| Seguridad | CORS allowlist, DTO validation, .env ignorado y secretos de desarrollo documentados | Implementado para demo local |
-| Mantenibilidad | módulos por servicio, paquetes compartidos, ADR y pruebas | Documentado y probado |
-| Complejidad | Separación por responsabilidades y Gateway; Redis no se agrega al flujo sin evidencia y la operación se limita a procesos Node más Compose | Analizada y controlada para el alcance académico |
+| Tres aplicaciones | Implementado | Identity, Project y Notification son tres procesos NestJS independientes. |
+| Frontend | Implementado | React/Vite en `apps/frontend`; sus solicitudes pasan por `/api` del Gateway. |
+| Capas de datos en Docker | Implementado | Compose levanta PostgreSQL, Redis y RabbitMQ; el mismo Compose levanta Lambda RIE. |
+| API Gateway REST | Implementado | NestJS Gateway expone `/api` y reenvía a Identity, Project y Notification. |
+| Endpoints REST funcionales | Implementado | Controladores y pruebas de servicios corresponden a los contratos en `docs/api/*.yaml`. |
+| Contratos OpenAPI válidos | Implementado | Cuatro documentos OpenAPI 3.1; `npm run validate:openapi` valida sintaxis, referencias y rutas contra el inventario esperado. |
+| Schemas, respuestas y ejemplos OpenAPI | Implementado | DTOs, entidades y respuestas se reflejan en schemas; no se declaran rutas que no existan en los controladores. |
+| Importación a SwaggerHub | Analizado/documentado | `docs/api/swaggerhub.md` contiene pasos manuales. No se conectó cuenta ni se publicó definición. |
+| Publicación remota en SwaggerHub | Fuera del alcance | No se conectó cuenta ni se publicó o compartió ningún YAML. |
+| Lambda serverless mediante RIE | Implementado | Notification Service invoca el handler en Lambda RIE local; el handler valida el evento y devuelve un borrador que se persiste. |
+| RabbitMQ y `ProjectRiskDetected` | Implementado | Project Service publica evento v1; Notification Service consume la cola durable. |
+| Retry, DLQ e idempotencia | Implementado | Tres reintentos con TTL de cinco segundos, DLQ y persistencia única por `eventId`. |
+| PostgreSQL y propiedad lógica de datos | Implementado | Instancia local; Project usa schema/role `projects`, Notification usa `notifications`. Identity no persiste usuarios. |
+| Indexación | Implementado | Índices TypeORM para `tasks.project_id`, `projects.created_at`, `notifications.created_at` y unique de `event_id`. |
+| Caché | Analizado/documentado | Redis corre en Compose, pero la aplicación no lo consulta. Cache-Aside e invalidación son propuesta pendiente de medición. |
+| Concurrencia optimista | Implementado | `expectedVersion` y `UPDATE` condicional; una versión obsoleta devuelve HTTP 409. |
+| C4 Context, Container y Component | Analizado/documentado | Diagramas Mermaid alineados al código y guía para recrear el modelo manualmente en IcePanel. |
+| Modelo remoto en IcePanel | Fuera del alcance | No hay workspace externo creado o modificado. |
+| Despliegue local e infraestructura | Implementado | `compose.yaml` levanta dependencias; frontend, Gateway y tres servicios corren como procesos Node locales. |
+| Balanceo | Analizado/documentado | No hay balanceador. `docs/architecture/scalability.md` describe la evolución horizontal como concepto. |
+| Redundancia | Analizado/documentado | No hay réplicas ni failover; `docs/architecture/availability.md` identifica puntos únicos de fallo y recuperación local. |
+| Disponibilidad | Analizado/documentado | Se documentan límites de una máquina, recuperación, colas y DLQ; no se ofrece SLA ni HA. |
+| Latencia y performance | Implementado | `npm run perf:baseline` mide GET/POST, p50/p95/p99 y throughput con concurrencia 1; el resultado no prueba capacidad de producción. |
+| Escalabilidad | Analizado/documentado | Se describen procesos replicables y cuellos de botella futuros; no se ejecutan réplicas. |
+| Costo | Analizado/documentado | Cargos cloud de la entrega: $0 al no crear recursos; electricidad/equipo local no están cuantificados. |
+| CI | Implementado | GitHub Actions ejecuta instalación, lint, tests, build y validación de Compose. |
+| CD | Fuera del alcance | No hay job de despliegue ni destino público. |
+| Monitoreo local | Implementado | Health checks, logs JSON, `x-request-id`, `correlationId` y logs del handler RIE. No hay dashboards ni alertas. |
+| Seguridad de demo local | Implementado | Validación DTO, CORS local, `.env` ignorado y credenciales de desarrollo. Login no es autenticación de producción; Vite/Compose pueden ser alcanzables en la LAN según firewall. |
+| Mantenibilidad y complejidad | Analizado/documentado | Límites por servicio, ADR y pruebas; Redis no se incorpora al flujo sin datos que justifiquen la complejidad. |
+| Proveedores cloud | Fuera del alcance | No se crean recursos, despliegues, cuentas ni integraciones cloud. La topología futura no forma parte de la evidencia implementada. |
 
-## Comandos de evidencia
+## Evidencia ejecutable
 
-Desde la raíz del repositorio:
-
-~~~
+```powershell
 npm ci
 npm run lint
 npm test
 npm run build
+npm run perf:baseline
 docker compose config
 docker compose up -d
 docker compose ps
 Invoke-RestMethod http://localhost:8080/api/health
-~~~
+```
 
-Para observar el flujo, crear en la UI un proyecto con vencimiento dentro de tres días y una tarea pendiente; comprobar la notificación en la UI y los logs de notification-lambda. Para evidenciar OCC, actualizar una tarea con su versión actual y repetir la solicitud con una versión antigua; la segunda respuesta es 409.
-
-## Límites de la evidencia
-
-No hay URL pública, cuenta cloud, despliegue AWS, integración remota SwaggerHub ni modelo remoto IcePanel. La solución se demuestra localmente con OpenAPI importable y C4 en Mermaid.
+La demo de la entrega está en [demo-script.md](demo-script.md). La defensa de decisiones está en [architecture-defense.md](architecture-defense.md).

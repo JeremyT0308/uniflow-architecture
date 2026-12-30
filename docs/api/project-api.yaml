@@ -208,6 +208,7 @@ components:
         updatedAt: { type: string, format: date-time }
     CreateProject:
       type: object
+      additionalProperties: false
       required: [name]
       properties:
         name: { type: string, minLength: 2, maxLength: 140 }
@@ -215,6 +216,7 @@ components:
         dueDate: { type: [string, 'null'], format: date }
     UpdateProject:
       type: object
+      additionalProperties: false
       minProperties: 1
       properties:
         name: { type: string, minLength: 2, maxLength: 140 }
@@ -223,14 +225,19 @@ components:
         status: { type: string, enum: [PLANNED, IN_PROGRESS, COMPLETED] }
     CreateTask:
       type: object
+      additionalProperties: false
       required: [title]
       properties:
         title: { type: string, minLength: 2, maxLength: 180 }
         dueDate: { type: [string, 'null'], format: date }
     UpdateTask:
       type: object
+      additionalProperties: false
       required: [expectedVersion]
       properties:
         expectedVersion: { type: integer, minimum: 1 }
         completed: { type: boolean }
         dueDate: { type: [string, 'null'], format: date }
+      anyOf:
+        - required: [completed]
+        - required: [dueDate]
