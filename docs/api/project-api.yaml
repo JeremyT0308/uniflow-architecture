@@ -1,116 +1,193 @@
 openapi: 3.1.0
 info:
   title: UniFlow Project API
-  version: 0.2.0
-  description: Proyectos y tareas administrados por Project Service.
+  version: 0.3.0
+  description: Proyectos y tareas administrados por Project Service; interfaz interna detrás del Gateway.
 servers:
   - url: http://localhost:3002
-tags: [{ name: Projects }, { name: Tasks }, { name: Health }]
+    description: Project Service local interno
+tags:
+  - name: Health
+    description: Estado del proceso Project.
+  - name: Projects
+    description: Proyectos académicos.
+  - name: Tasks
+    description: Tareas y control optimista de cambios concurrentes.
 paths:
   /health:
     get:
       tags: [Health]
       operationId: projectHealth
+      summary: Comprueba que Project responde
       responses:
-        '200': { description: Servicio disponible }
+        '200':
+          description: Servicio disponible.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, timestamp]
+                properties:
+                  status: { type: string, const: ok }
+                  service: { type: string, const: project-service }
+                  timestamp: { type: string, format: date-time }
+              example: { status: ok, service: project-service, timestamp: '2026-12-30T03:00:00.000Z' }
   /projects:
     get:
       tags: [Projects]
       operationId: listProjects
+      summary: Lista todos los proyectos con tareas
       responses:
         '200':
-          description: Proyectos con tareas
+          description: Proyectos ordenados desde el más reciente.
           content:
             application/json:
-              schema: { type: array, items: { $ref: '#/components/schemas/Project' } }
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Project' }
     post:
       tags: [Projects]
       operationId: createProject
+      summary: Crea un proyecto
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/CreateProject' }
+            example: { name: Arquitectura UniFlow, description: Entrega de arquitectura, dueDate: '2027-01-15' }
       responses:
         '201':
-          description: Proyecto creado
+          description: Proyecto creado con tareas vacías.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Project' }
-        '400': { description: Datos inválidos }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /projects/{id}:
     parameters:
-      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - $ref: '#/components/parameters/ProjectId'
     get:
       tags: [Projects]
       operationId: getProject
+      summary: Obtiene proyecto y tareas
       responses:
         '200':
-          description: Proyecto encontrado
+          description: Proyecto encontrado.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Project' }
-        '404': { description: Proyecto no encontrado }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
     patch:
       tags: [Projects]
       operationId: updateProject
+      summary: Actualiza campos de un proyecto
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/UpdateProject' }
+            example: { status: COMPLETED }
       responses:
         '200':
-          description: Proyecto actualizado
+          description: Proyecto actualizado.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Project' }
-        '404': { description: Proyecto no encontrado }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /projects/{id}/tasks:
     parameters:
-      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - $ref: '#/components/parameters/ProjectId'
     post:
       tags: [Tasks]
       operationId: createTask
+      summary: Crea una tarea pendiente
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/CreateTask' }
+            example: { title: Revisar los diagramas, dueDate: '2027-01-10' }
       responses:
         '201':
-          description: Tarea creada
+          description: Tarea creada con versión inicial igual a uno.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Task' }
-        '404': { description: Proyecto no encontrado }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /projects/{id}/tasks/{taskId}:
     parameters:
-      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+      - $ref: '#/components/parameters/ProjectId'
+      - name: taskId
+        in: path
+        required: true
+        description: UUID de la tarea dentro del proyecto indicado.
+        schema: { type: string, format: uuid }
     patch:
       tags: [Tasks]
       operationId: updateTask
+      summary: Actualiza una tarea con control optimista
+      description: Envía `expectedVersion` leída anteriormente. Una versión obsoleta devuelve 409.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/UpdateTask' }
+            example: { expectedVersion: 1, completed: true }
       responses:
         '200':
-          description: Tarea actualizada
+          description: Tarea actualizada; su versión se incrementó.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Task' }
-        '404': { description: Proyecto o tarea no encontrado }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 components:
+  parameters:
+    ProjectId:
+      name: id
+      in: path
+      required: true
+      description: UUID del proyecto.
+      schema: { type: string, format: uuid }
+  responses:
+    BadRequest:
+      description: DTO inválido o UUID mal formado.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { statusCode: 400, message: [name must be longer than or equal to 2 characters], error: Bad Request }
+    NotFound:
+      description: Proyecto o tarea no encontrado.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { statusCode: 404, message: Resource was not found, error: Not Found }
+    Conflict:
+      description: Tarea modificada desde la lectura usada por el cliente.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { statusCode: 409, message: Task changed since it was read, error: Conflict }
   schemas:
+    Error:
+      type: object
+      required: [statusCode, message, error]
+      properties:
+        statusCode: { type: integer }
+        message:
+          oneOf:
+            - { type: string }
+            - { type: array, items: { type: string } }
+        error: { type: string }
     Project:
       type: object
       required: [id, name, description, dueDate, status, createdAt, updatedAt, tasks]
       properties:
         id: { type: string, format: uuid }
-        name: { type: string }
+        name: { type: string, maxLength: 140 }
         description: { type: string }
         dueDate: { type: [string, 'null'], format: date }
         status: { type: string, enum: [PLANNED, IN_PROGRESS, COMPLETED] }
@@ -119,12 +196,13 @@ components:
         tasks: { type: array, items: { $ref: '#/components/schemas/Task' } }
     Task:
       type: object
-      required: [id, projectId, title, completed, dueDate, createdAt, updatedAt]
+      required: [id, projectId, title, completed, version, dueDate, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         projectId: { type: string, format: uuid }
-        title: { type: string }
+        title: { type: string, maxLength: 180 }
         completed: { type: boolean }
+        version: { type: integer, minimum: 1, description: Versión persistida para control optimista. }
         dueDate: { type: [string, 'null'], format: date }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
@@ -133,7 +211,7 @@ components:
       required: [name]
       properties:
         name: { type: string, minLength: 2, maxLength: 140 }
-        description: { type: string, maxLength: 3000 }
+        description: { type: string, maxLength: 3000, default: '' }
         dueDate: { type: [string, 'null'], format: date }
     UpdateProject:
       type: object
@@ -151,7 +229,8 @@ components:
         dueDate: { type: [string, 'null'], format: date }
     UpdateTask:
       type: object
-      minProperties: 1
+      required: [expectedVersion]
       properties:
+        expectedVersion: { type: integer, minimum: 1 }
         completed: { type: boolean }
         dueDate: { type: [string, 'null'], format: date }

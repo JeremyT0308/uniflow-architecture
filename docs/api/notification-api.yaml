@@ -1,28 +1,60 @@
 openapi: 3.1.0
 info:
   title: UniFlow Notification API
-  version: 0.2.0
-  description: Notificaciones creadas al procesar ProjectRiskDetected.
+  version: 0.3.0
+  description: Consulta de alertas persistidas después de procesar ProjectRiskDetected.
 servers:
   - url: http://localhost:3003
-tags: [{ name: Notifications }, { name: Health }]
+    description: Notification Service local interno
+tags:
+  - name: Health
+    description: Estado del proceso Notification.
+  - name: Notifications
+    description: Notificaciones recientes de riesgo.
 paths:
   /health:
     get:
       tags: [Health]
       operationId: notificationHealth
+      summary: Comprueba que Notification responde
       responses:
-        '200': { description: Servicio disponible }
+        '200':
+          description: Servicio disponible.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, timestamp]
+                properties:
+                  status: { type: string, const: ok }
+                  service: { type: string, const: notification-service }
+                  timestamp: { type: string, format: date-time }
+              example: { status: ok, service: notification-service, timestamp: '2026-12-30T03:00:00.000Z' }
   /notifications:
     get:
       tags: [Notifications]
       operationId: listNotifications
+      summary: Lista las últimas 50 notificaciones
       responses:
         '200':
-          description: Últimas 50 notificaciones procesadas
+          description: Notificaciones ordenadas desde la más reciente.
           content:
             application/json:
-              schema: { type: array, items: { $ref: '#/components/schemas/Notification' } }
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Notification' }
+              example:
+                - id: 00000000-0000-4000-8000-000000000020
+                  eventId: 00000000-0000-4000-8000-000000000021
+                  projectId: 00000000-0000-4000-8000-000000000001
+                  notificationType: PROJECT_RISK
+                  title: 'Proyecto en riesgo: Arquitectura UniFlow'
+                  body: 'Vence el 2027-01-02 y tiene 2 de 3 tareas pendientes.'
+                  dueDate: '2027-01-02'
+                  incompleteTasks: 2
+                  totalTasks: 3
+                  generatedAt: '2026-12-30T03:00:01.000Z'
+                  createdAt: '2026-12-30T03:00:01.100Z'
 components:
   schemas:
     Notification:
@@ -33,7 +65,7 @@ components:
         eventId: { type: string, format: uuid }
         projectId: { type: string, format: uuid }
         notificationType: { type: string, const: PROJECT_RISK }
-        title: { type: string }
+        title: { type: string, maxLength: 200 }
         body: { type: string }
         dueDate: { type: string, format: date }
         incompleteTasks: { type: integer, minimum: 0 }

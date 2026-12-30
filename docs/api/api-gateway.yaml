@@ -1,153 +1,283 @@
 openapi: 3.1.0
 info:
   title: UniFlow API Gateway
-  version: 0.2.0
-  description: Punto de entrada REST único del frontend. Sesión de identidad provisional para la demo.
+  version: 0.3.0
+  description: >-
+    Interfaz REST pública del frontend. Todas las rutas pasan por el API Gateway/BFF.
+    El login y el sessionId siguen siendo exclusivamente de demostración.
 servers:
   - url: http://localhost:8080
-tags: [{ name: Health }, { name: Identity }, { name: Projects }, { name: Tasks }, { name: Notifications }]
+    description: Gateway local
+tags:
+  - name: Health
+    description: Estado agregado del gateway y servicios internos.
+  - name: Identity
+    description: Inicio de sesión provisional para la demo.
+  - name: Projects
+    description: Proyectos académicos.
+  - name: Tasks
+    description: Tareas de un proyecto.
+  - name: Notifications
+    description: Notificaciones persistidas por el consumidor del evento.
 paths:
-  /health:
+  /api/health:
     get:
       tags: [Health]
       operationId: gatewayHealth
-      summary: Estado agregado del Gateway y sus servicios
+      summary: Comprueba la disponibilidad de los servicios internos
       responses:
-        '200': { description: Estado de salud agregado }
-  /auth/login:
-    post:
-      tags: [Identity]
-      operationId: gatewayLogin
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [email, password]
-              properties:
-                email: { type: string, format: email }
-                password: { type: string, minLength: 1 }
-      responses:
-        '201':
-          description: Sesión demo creada
+        '200':
+          description: El gateway responde. `status` puede ser `ok` o `degraded`.
           content:
             application/json:
               schema:
                 type: object
-                required: [sessionId, user, authentication]
+                required: [status, services]
                 properties:
-                  sessionId: { type: string, format: uuid }
-                  user: { type: object }
-                  authentication: { type: string, const: demo-only }
-        '400': { description: Datos inválidos }
-  /projects:
+                  status: { type: string, enum: [ok, degraded] }
+                  services:
+                    type: object
+                    properties:
+                      identity: { type: string, enum: [ok, unavailable] }
+                      projects: { type: string, enum: [ok, unavailable] }
+                      notifications: { type: string, enum: [ok, unavailable] }
+              example:
+                status: ok
+                services: { identity: ok, projects: ok, notifications: ok }
+  /api/auth/login:
+    post:
+      tags: [Identity]
+      operationId: gatewayDemoLogin
+      summary: Crea una sesión provisional de demostración
+      description: Acepta email válido y contraseña no vacía. No autentica ni autoriza llamadas posteriores.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginInput' }
+            example: { email: estudiante@example.edu, password: demo-password }
+      responses:
+        '201':
+          description: Sesión demo creada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResult' }
+              example:
+                sessionId: 00000000-0000-4000-8000-000000000010
+                user: { id: demo-student, email: estudiante@example.edu, displayName: estudiante }
+                authentication: demo-only
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /api/projects:
     get:
       tags: [Projects]
       operationId: gatewayListProjects
+      summary: Lista proyectos y tareas
       responses:
         '200':
-          description: Proyectos con tareas
+          description: Proyectos ordenados por creación descendente.
           content:
             application/json:
-              schema: { type: array, items: { $ref: '#/components/schemas/Project' } }
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Project' }
+              example:
+                - id: 00000000-0000-4000-8000-000000000001
+                  name: Arquitectura UniFlow
+                  description: Entrega de arquitectura
+                  dueDate: '2027-01-15'
+                  status: IN_PROGRESS
+                  createdAt: '2026-12-30T03:00:00.000Z'
+                  updatedAt: '2026-12-30T03:00:00.000Z'
+                  tasks: []
+        '502': { $ref: '#/components/responses/BadGateway' }
     post:
       tags: [Projects]
       operationId: gatewayCreateProject
+      summary: Crea un proyecto
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/CreateProject' }
+            example: { name: Arquitectura UniFlow, description: Entrega de arquitectura, dueDate: '2027-01-15' }
       responses:
         '201':
-          description: Proyecto creado
+          description: Proyecto creado con tareas vacías.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Project' }
-        '400': { description: Datos inválidos }
-  /projects/{id}:
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /api/projects/{id}:
     parameters:
-      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - $ref: '#/components/parameters/ProjectId'
     get:
       tags: [Projects]
       operationId: gatewayGetProject
+      summary: Obtiene un proyecto con sus tareas
       responses:
         '200':
-          description: Proyecto con sus tareas
+          description: Proyecto encontrado.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Project' }
-        '404': { description: Proyecto no encontrado }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/BadGateway' }
     patch:
       tags: [Projects]
       operationId: gatewayUpdateProject
+      summary: Actualiza nombre, descripción, fecha o estado
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/UpdateProject' }
+            example: { status: COMPLETED }
       responses:
         '200':
-          description: Proyecto actualizado
+          description: Proyecto actualizado.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Project' }
-        '404': { description: Proyecto no encontrado }
-  /projects/{id}/tasks:
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /api/projects/{id}/tasks:
     parameters:
-      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - $ref: '#/components/parameters/ProjectId'
     post:
       tags: [Tasks]
       operationId: gatewayCreateTask
+      summary: Crea una tarea pendiente
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/CreateTask' }
+            example: { title: Revisar los diagramas, dueDate: '2027-01-10' }
       responses:
         '201':
-          description: Tarea creada
+          description: Tarea creada con `version` inicial igual a uno.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Task' }
-        '404': { description: Proyecto no encontrado }
-  /projects/{id}/tasks/{taskId}:
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /api/projects/{id}/tasks/{taskId}:
     parameters:
-      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+      - $ref: '#/components/parameters/ProjectId'
+      - name: taskId
+        in: path
+        required: true
+        description: UUID de la tarea dentro del proyecto indicado.
+        schema: { type: string, format: uuid }
     patch:
       tags: [Tasks]
       operationId: gatewayUpdateTask
+      summary: Actualiza una tarea usando control optimista de concurrencia
+      description: Envía `expectedVersion` leída anteriormente. Ante una versión obsoleta devuelve 409.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/UpdateTask' }
+            example: { expectedVersion: 1, completed: true }
       responses:
         '200':
-          description: Tarea actualizada
+          description: Tarea actualizada; la versión devuelta se incrementó.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Task' }
-  /notifications:
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /api/notifications:
     get:
       tags: [Notifications]
       operationId: gatewayListNotifications
+      summary: Lista las últimas 50 notificaciones procesadas
       responses:
         '200':
-          description: Notificaciones procesadas
+          description: Notificaciones más recientes primero.
           content:
             application/json:
-              schema: { type: array, items: { $ref: '#/components/schemas/Notification' } }
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Notification' }
+        '502': { $ref: '#/components/responses/BadGateway' }
 components:
+  parameters:
+    ProjectId:
+      name: id
+      in: path
+      required: true
+      description: UUID del proyecto.
+      schema: { type: string, format: uuid }
+  responses:
+    BadRequest:
+      description: DTO inválido o UUID mal formado.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { statusCode: 400, message: [name must be longer than or equal to 2 characters], error: Bad Request }
+    NotFound:
+      description: Proyecto o tarea no encontrado.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { statusCode: 404, message: Resource was not found, error: Not Found }
+    Conflict:
+      description: La tarea cambió desde que el cliente leyó su versión.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { statusCode: 409, message: Task changed since it was read, error: Conflict }
+    BadGateway:
+      description: El Gateway no logró contactar el servicio interno.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { statusCode: 502, message: No fue posible contactar al servicio projects., error: Bad Gateway }
   schemas:
+    Error:
+      type: object
+      required: [statusCode, message, error]
+      properties:
+        statusCode: { type: integer }
+        message:
+          oneOf:
+            - { type: string }
+            - { type: array, items: { type: string } }
+        error: { type: string }
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, example: estudiante@example.edu }
+        password: { type: string, minLength: 1, writeOnly: true, example: demo-password }
+    LoginResult:
+      type: object
+      required: [sessionId, user, authentication]
+      properties:
+        sessionId: { type: string, format: uuid }
+        user:
+          type: object
+          required: [id, email, displayName]
+          properties:
+            id: { type: string, example: demo-student }
+            email: { type: string, format: email }
+            displayName: { type: string }
+        authentication: { type: string, const: demo-only }
     Project:
       type: object
       required: [id, name, description, dueDate, status, createdAt, updatedAt, tasks]
       properties:
         id: { type: string, format: uuid }
-        name: { type: string }
+        name: { type: string, maxLength: 140 }
         description: { type: string }
         dueDate: { type: [string, 'null'], format: date }
         status: { type: string, enum: [PLANNED, IN_PROGRESS, COMPLETED] }
@@ -156,12 +286,13 @@ components:
         tasks: { type: array, items: { $ref: '#/components/schemas/Task' } }
     Task:
       type: object
-      required: [id, projectId, title, completed, dueDate, createdAt, updatedAt]
+      required: [id, projectId, title, completed, version, dueDate, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         projectId: { type: string, format: uuid }
-        title: { type: string }
+        title: { type: string, maxLength: 180 }
         completed: { type: boolean }
+        version: { type: integer, minimum: 1, description: Versión persistida para control optimista. }
         dueDate: { type: [string, 'null'], format: date }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
@@ -176,8 +307,8 @@ components:
         title: { type: string }
         body: { type: string }
         dueDate: { type: string, format: date }
-        incompleteTasks: { type: integer }
-        totalTasks: { type: integer }
+        incompleteTasks: { type: integer, minimum: 0 }
+        totalTasks: { type: integer, minimum: 1 }
         generatedAt: { type: string, format: date-time }
         createdAt: { type: string, format: date-time }
     CreateProject:
@@ -185,7 +316,7 @@ components:
       required: [name]
       properties:
         name: { type: string, minLength: 2, maxLength: 140 }
-        description: { type: string, maxLength: 3000 }
+        description: { type: string, maxLength: 3000, default: '' }
         dueDate: { type: [string, 'null'], format: date }
     UpdateProject:
       type: object
@@ -203,7 +334,8 @@ components:
         dueDate: { type: [string, 'null'], format: date }
     UpdateTask:
       type: object
-      minProperties: 1
+      required: [expectedVersion]
       properties:
+        expectedVersion: { type: integer, minimum: 1 }
         completed: { type: boolean }
         dueDate: { type: [string, 'null'], format: date }

@@ -1,43 +1,71 @@
 openapi: 3.1.0
 info:
   title: UniFlow Identity API
-  version: 0.2.0
-  description: Sesión provisional para la demo académica; no implementa autenticación de producción.
+  version: 0.3.0
+  description: Sesión provisional local para la demo académica; no autentica ni autoriza en producción.
 servers:
   - url: http://localhost:3001
-tags: [{ name: Identity }, { name: Health }]
+    description: Identity Service local interno
+tags:
+  - name: Health
+    description: Estado del proceso Identity.
+  - name: Identity
+    description: Sesión temporal de demostración.
 paths:
   /health:
     get:
       tags: [Health]
       operationId: identityHealth
+      summary: Comprueba que Identity responde
       responses:
-        '200': { description: Servicio disponible }
+        '200':
+          description: Servicio disponible.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, timestamp]
+                properties:
+                  status: { type: string, const: ok }
+                  service: { type: string, const: identity-service }
+                  timestamp: { type: string, format: date-time }
+              example: { status: ok, service: identity-service, timestamp: '2026-12-30T03:00:00.000Z' }
   /auth/login:
     post:
       tags: [Identity]
       operationId: createDemoSession
       summary: Crea una sesión local provisional
+      description: Acepta correo válido y contraseña no vacía. No valida la contraseña contra una cuenta.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/LoginInput' }
+            example: { email: estudiante@example.edu, password: demo-password }
       responses:
         '201':
-          description: Sesión de demostración creada
+          description: Sesión de demostración creada.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LoginResult' }
-        '400': { description: Correo o contraseña inválidos }
+              example:
+                sessionId: 00000000-0000-4000-8000-000000000010
+                user: { id: demo-student, email: estudiante@example.edu, displayName: estudiante }
+                authentication: demo-only
+        '400':
+          description: Email no válido o contraseña vacía.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { statusCode: 400, message: [email must be an email], error: Bad Request }
 components:
   schemas:
     LoginInput:
       type: object
       required: [email, password]
       properties:
-        email: { type: string, format: email }
-        password: { type: string, minLength: 1 }
+        email: { type: string, format: email, example: estudiante@example.edu }
+        password: { type: string, minLength: 1, writeOnly: true, example: demo-password }
     LoginResult:
       type: object
       required: [sessionId, user, authentication]
@@ -47,7 +75,17 @@ components:
           type: object
           required: [id, email, displayName]
           properties:
-            id: { type: string }
+            id: { type: string, example: demo-student }
             email: { type: string, format: email }
-            displayName: { type: string }
+            displayName: { type: string, example: estudiante }
         authentication: { type: string, const: demo-only }
+    Error:
+      type: object
+      required: [statusCode, message, error]
+      properties:
+        statusCode: { type: integer }
+        message:
+          oneOf:
+            - { type: string }
+            - { type: array, items: { type: string } }
+        error: { type: string }
