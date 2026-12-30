@@ -31,4 +31,8 @@ export default tseslint.config(
     files: ['services/**/*.{ts,js,mjs}', 'packages/**/*.{js,mjs}'],
     languageOptions: { globals: globals.node },
   },
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: globals.node },
+  },
 );

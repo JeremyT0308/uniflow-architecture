@@ -34,3 +34,6 @@ jobs:
 
       - name: Build workspaces
         run: npm run build
+
+      - name: Validate local Compose configuration
+        run: docker compose config --quiet
