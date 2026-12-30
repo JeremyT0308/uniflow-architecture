@@ -1,22 +1,14 @@
-# ADR-0007: despliegue local y propuesta híbrida
+# ADR-0007: despliegue local; propuesta híbrida retirada
 
-- **Estado:** Proposed para cloud; local accepted
+- **Estado:** Superseded por ADR-0014
 - **Fecha:** 2026-12-30
 
-## Contexto
+## Nota de vigencia
 
-La demo debe funcionar sin infraestructura cloud paga y el proyecto necesita documentar una salida futura a internet.
+Este ADR conserva la propuesta inicial que consideraba ejecución híbrida y proveedores externos. Esa dirección fue retirada. La decisión vigente es la arquitectura académica local descrita en [ADR-0014](0014-local-only-delivery.md).
 
-## Decisión
+## Registro histórico
 
-El modo ejecutable local usa Docker Compose para PostgreSQL, Redis, RabbitMQ y el runtime de Lambda. Vite y los servicios NestJS se ejecutan como procesos Node locales. Railway y AWS siguen como opciones por validar; esta fase no configura despliegue público ni CI/CD de deploy.
+La ejecución local usa Docker Compose para PostgreSQL, Redis, RabbitMQ y Lambda RIE. Vite y servicios NestJS se ejecutan como procesos Node en el host.
 
-## Alternativas consideradas
-
-- Todo dentro de Docker: reproducible, pero ralentiza el ciclo de edición de Node y no es necesario para la demo.
-- AWS completo: agrega credenciales, red y costos que no hacen falta para el flujo local.
-- Railway para todos los componentes: requiere validar compatibilidad y costo de broker/DB.
-
-## Consecuencias
-
-La infraestructura local es de una sola máquina. El RIE demuestra el handler, pero no replica IAM ni observabilidad cloud. Antes de publicación se deben validar costo, red, protección de datos y redundancia.
+La propuesta anterior mencionó hosting cloud y despliegue híbrido; no se implementó, no se configura y no se utilizará en la entrega actual.

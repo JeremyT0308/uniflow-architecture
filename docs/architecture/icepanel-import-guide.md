@@ -1,47 +1,35 @@
-# Preparación para IcePanel
+# Preparación del modelo C4 en IcePanel
 
-La guía usa los contenedores y relaciones presentes en el código. No se ha creado ni publicado un modelo remoto; el diagrama se puede transcribir a un workspace de IcePanel cuando se disponga de acceso.
+Este archivo es una guía para reproducir en IcePanel el modelo C4 local del repositorio. No se creó ni modificó un workspace externo.
 
-## Modelo a crear
+## Modelo
 
-1. Crear un software system `UniFlow` y agregar la persona `Student`.
-2. En el contexto, registrar la relación `Student → UniFlow: usa desde navegador`.
-3. Agregar estos containers dentro de UniFlow:
+1. Crear el sistema UniFlow y la persona Student.
+2. Crear la vista Context con Student usando UniFlow en el equipo local.
+3. En la vista Container, agregar Frontend, API Gateway/BFF, Identity Service, Project Service, Notification Service, PostgreSQL, Redis, RabbitMQ y Notification Lambda handler.
+4. Representar PostgreSQL, Redis, RabbitMQ y Lambda RIE dentro de Docker Compose; representar Frontend y los cuatro procesos Node como procesos del host.
+5. En la vista de despliegue, usar el diagrama de [deployment.md](deployment.md) como referencia.
 
-   | Container | Tecnología | Responsabilidad |
-   |---|---|---|
-   | Frontend | React, Vite, TypeScript | UI; consume `/api` |
-   | API Gateway / BFF | NestJS, Node.js | Única entrada web, routing y health agregado |
-   | Identity Service | NestJS, Node.js | Sesión de demostración sin persistencia |
-   | Project Service | NestJS, TypeORM | Proyectos, tareas, riesgo y producer |
-   | Notification Service | NestJS, TypeORM | Rabbit consumer, invocación Lambda y persistencia |
-   | PostgreSQL | PostgreSQL 16 | Una instancia física; esquemas `projects` y `notifications` |
-   | Redis | Redis 7 | Local, no conectado a la aplicación |
-   | RabbitMQ | RabbitMQ 3 | Exchange, cola, retry queue y DLQ |
-   | Notification Lambda | AWS Lambda Node.js 22 + RIE | Genera un borrador de notificación |
+## Tecnologías y relaciones
 
-4. Agregar relaciones:
-   - Student → Frontend: HTTPS futuro; HTTP en local.
-   - Frontend → API Gateway / BFF: `REST/JSON /api/*`.
-   - Gateway → Identity, Project y Notification: REST interno.
-   - Project → PostgreSQL: rol `uniflow_projects`, esquema `projects`.
-   - Notification → PostgreSQL: rol `uniflow_notifications`, esquema `notifications`.
-   - Project → RabbitMQ: producer, `uniflow.events`, routing key `project.risk.detected.v1`.
-   - RabbitMQ → Notification: consumer de `project-risk-notifications`.
-   - Notification → Lambda: Invoke request/response; local RIE o AWS SDK en cloud.
+| Elemento | Tecnología y estado |
+|---|---|
+| Frontend | React, Vite, TypeScript; proceso local |
+| API Gateway/BFF | NestJS; única entrada REST /api local |
+| Identity Service | NestJS; sesión demo |
+| Project Service | NestJS, TypeORM; ProjectRiskDetected producer |
+| Notification Service | NestJS, TypeORM; consumer y persistencia |
+| PostgreSQL | PostgreSQL 16 en Docker; schemas/roles locales |
+| Redis | Redis 7 en Docker; sin tráfico de aplicación |
+| RabbitMQ | RabbitMQ 3 en Docker; exchange, cola, retry y DLQ |
+| Notification Lambda handler | Node.js 22 ejecutado mediante RIE dentro de Docker; no desplegado en AWS |
 
-## Agrupación y etiquetas
+Relaciones: Student → Frontend; Frontend → Gateway por REST /api; Gateway → cada servicio interno por REST; Project → PostgreSQL; Project → RabbitMQ; RabbitMQ → Notification; Notification → RIE y PostgreSQL.
 
-- Agrupar procesos host en un deployment environment `Local development` y contenedores en `Docker Compose`.
-- Añadir tags `implemented`, `local-only`, `prepared-not-deployed` y `unused` según el estado actual.
-- Marcar Redis con `unused`; marcar Lambda `local-only` y `prepared-not-deployed` para separar RIE de AWS.
-- No dibujar balanceador, cluster, AWS API Gateway, broker cloud, réplicas ni una base gestionada como si existieran.
+## Componentes de Project Service
 
-## Vistas recomendadas
+Usar ProjectController, ProjectsService, RiskDetectionService (RiskDetector), ProjectRepository, TaskRepository y RabbitMqPublisher (EventPublisher), como aparecen en [c4-component-project.md](c4-component-project.md).
 
-- Context: persona y sistema UniFlow.
-- Containers: todos los elementos de la tabla y sus relaciones.
-- Components de Project Service: ProjectController, ProjectsService, RiskDetectionService (RiskDetector), ProjectRepository, TaskRepository y RabbitMqPublisher (EventPublisher).
-- Deployment: procesos Node locales, servicios Compose y volúmenes, siguiendo [deployment.md](deployment.md).
+## Estado del entorno
 
-Usar [c4-context.md](c4-context.md), [c4-container.md](c4-container.md) y [c4-component-project.md](c4-component-project.md) como fuente de nombres y relaciones.
+No dibujar un balanceador, proveedor cloud, AWS API Gateway, broker administrado, base de datos gestionada, réplica ni despliegue público como implementados. Si se muestra una posible evolución, marcarla claramente como futura y no desplegada.

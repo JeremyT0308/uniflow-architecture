@@ -1,22 +1,24 @@
-# ADR-0003: handler serverless para notificaciones de riesgo
+# ADR-0003: handler serverless de notificaciones
 
-- **Estado:** Accepted para ejecución local y preparada para invocación cloud
+- **Estado:** Accepted para ejecución local mediante RIE
 - **Fecha:** 2026-12-30
 
 ## Contexto
 
-La plataforma necesita demostrar una función serverless que haga trabajo concreto. La notificación debe ser procesable aunque el cliente ya haya recibido la respuesta de Projects.
+La rúbrica requiere demostrar procesamiento serverless que hace trabajo concreto. La solución debe permanecer ejecutable sin una cuenta cloud ni cargos cloud.
 
 ## Decisión
 
-Notification Service consume el evento y llama el runtime endpoint local de AWS Lambda Node.js 22 ejecutada con RIE. En AWS, si `LAMBDA_INVOKE_URL` no está definido y sí existe `LAMBDA_FUNCTION_NAME`, usa AWS SDK v3 `Invoke` con credenciales del entorno. El handler valida el contrato, produce un título/cuerpo y retorna un borrador; Notification Service persiste el resultado.
+Notification Service consume ProjectRiskDetected v1 y hace una invocación HTTP request/response al handler ejecutado dentro de AWS Lambda Runtime Interface Emulator (RIE) en Docker. El handler valida el evento y devuelve un borrador; Notification Service lo persiste por eventId.
+
+La configuración de Compose usa LAMBDA_INVOKE_URL y por ello la ruta activa siempre es local.
 
 ## Alternativas consideradas
 
-- Invocar una función TypeScript en el mismo proceso: no demuestra una frontera serverless ejecutable.
-- Conectar RabbitMQ directamente a Lambda: requiere conectividad cloud, configuración de source mapping y una topología de broker que todavía no está elegida.
-- AWS SDK en el flujo local: no sustituye RIE y añadiría credenciales cloud al desarrollo local.
+- Invocar una función dentro del mismo proceso: no demuestra runtime serverless.
+- Consumir RabbitMQ directamente desde Lambda: requiere una integración externa que no existe en este entorno y queda fuera del alcance.
+- Desplegar Lambda en AWS: no se necesita para la rúbrica local y se excluye de esta entrega.
 
 ## Consecuencias
 
-La función se invoca de verdad localmente y su handler se prepara con SAM. Notification Service necesita IAM `lambda:InvokeFunction` sobre el ARN exacto. El role de ejecución Lambda solo escribe logs. No se configura event source mapping ni se ha desplegado nada. La política de costo y región sigue pendiente.
+El handler y el runtime RIE son observables localmente sin credenciales. services/notification-lambda/template.yaml se conserva como referencia de una fase anterior y no se utiliza para el despliegue de la entrega.

@@ -1,25 +1,27 @@
-# Observabilidad mínima
+# Observabilidad local
 
-## Implementado
+## Evidencia implementada
 
-- `/api/health` en Gateway devuelve `ok` o `degraded` según Identity, Project y Notification respondan a `/health`.
-- Cada servicio interno expone `/health` con nombre de servicio y timestamp. Son health checks de proceso; no prueban conexión a PostgreSQL, RabbitMQ o Lambda.
-- La middleware HTTP genera `x-request-id` UUID si no existe uno válido, retorna el mismo header, y registra un JSON por request con timestamp, servicio, método, path, status y duración.
-- Gateway reenvía `x-request-id` a los servicios internos. El logger NestJS emite JSON a stdout.
-- Rabbit publisher registra tipo e `eventId`; el AMQP `correlationId` lleva `x-request-id`. Notification conserva ese correlationId durante retries/DLQ y lo anota al procesar.
-- Lambda registra un JSON mínimo con `eventId` y `projectId`; no registra payload completo ni correo.
+- Gateway expone /api/health con estado agregado de Identity, Project y Notification.
+- Cada servicio expone /health. Es un health check de proceso, no de todas las dependencias.
+- Middleware genera o acepta x-request-id válido, devuelve el mismo header y registra JSON con hora, servicio, método, path, status y duración.
+- Gateway reenvía x-request-id a los tres servicios.
+- Project Service pone la solicitud en correlationId del mensaje RabbitMQ.
+- Notification Service conserva correlationId durante retries/DLQ y lo registra al consumir e invocar el handler.
+- Lambda RIE escribe JSON con eventId y projectId; no registra payload completo ni correo.
 
 ## Operación local
 
-```powershell
+~~~powershell
 npm run dev:gateway
 npm run dev:projects
 npm run dev:notifications
 Invoke-RestMethod http://localhost:8080/api/health
-```
+docker compose logs notification-lambda
+~~~
 
-Leer stdout de cada proceso. El evento se identifica por `eventId`; las solicitudes HTTP por `x-request-id`. En RIE, los logs del handler se observan en `docker compose logs notification-lambda`.
+Leer stdout de cada proceso Node y logs de Compose. La solicitud HTTP se correlaciona por x-request-id y el evento por eventId/correlationId.
 
-## Límites y siguiente paso
+## Límites
 
-No hay métricas de negocio, tracing distribuido, dashboards ni alertas. No se incorpora Prometheus/Grafana: con cinco procesos académicos y tráfico pequeño, JSON logs + health checks es el mínimo suficiente. En una demo pública, agregar alertas sobre 5xx, latencia p95, cantidad/edad de DLQ y fallos de invocación usando la plataforma elegida.
+No hay métricas de negocio, tracing distribuido, dashboards ni alertas. Se usa health y logs nativos porque es suficiente para una demo local. Una integración de monitoreo externa sería una evolución futura, no implementada ni requerida por la entrega.

@@ -1,9 +1,11 @@
-# Revisión arquitectónica de UniFlow
+# Revisión arquitectónica — snapshot histórico de Fase 2
+
+> Esta auditoría registra el estado anterior a Fase 3. Las propuestas cloud que aparecen en el snapshot son históricas y ya no son el plan vigente. La decisión actual es la entrega local, según [ADR-0014](../adr/0014-local-only-delivery.md).
 
 **Alcance:** revisión de la rama `main` después de Fase 2, antes de los cambios de Fase 3.  
 **Estado base:** arquitectura local ejecutable; sin despliegue público.
 
-## Estado actual
+## Estado observado entonces
 
 El navegador usa React/Vite y consume `VITE_API_BASE_URL=/api`. En desarrollo, Vite elimina `/api` y reenvía la petición al Gateway NestJS en `localhost:8080`. El Gateway sirve `/health`, `/auth/login`, `/projects`, `/projects/{id}`, rutas de tareas y `/notifications`; reenvía a tres servicios NestJS locales. Project Service es dueño de los esquemas `projects`; Notification Service es dueño de `notifications`. PostgreSQL, Redis, RabbitMQ y Lambda RIE se levantan con Compose.
 

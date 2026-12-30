@@ -3,7 +3,7 @@ info:
   title: UniFlow API Gateway
   version: 0.3.0
   description: >-
-    Interfaz REST pública del frontend. Todas las rutas pasan por el API Gateway/BFF.
+    Interfaz REST del frontend en el entorno local. Todas las rutas pasan por el API Gateway/BFF; no hay exposición a Internet.
     El login y el sessionId siguen siendo exclusivamente de demostración.
 servers:
   - url: http://localhost:8080

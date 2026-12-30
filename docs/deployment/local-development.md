@@ -4,60 +4,52 @@
 
 Node.js 22+, npm y Docker Desktop en modo Linux.
 
-```powershell
+~~~powershell
 Copy-Item .env.example .env
 npm ci
-docker compose up -d --build
-```
+docker compose up -d
+~~~
 
-Ejecuta en terminales separadas:
+Iniciar los procesos en terminales separadas desde la raíz:
 
-```powershell
+~~~powershell
 npm run dev:identity
 npm run dev:projects
 npm run dev:notifications
 npm run dev:gateway
 npm run dev:frontend
-```
+~~~
 
-Vite abre `http://localhost:5173`; su proxy conserva `/api` y reenvía al Gateway `127.0.0.1:8080`. Node mantiene el path `/api`, y el Gateway elimina el prefijo al reenviar a paths internos.
+Vite abre http://localhost:5173. Su proxy conserva /api y reenvía al Gateway en 127.0.0.1:8080. El Gateway quita /api al enviar cada solicitud al path interno del servicio.
 
-## Infraestructura y conexiones
+## Infraestructura local
 
-- Docker: PostgreSQL 16 (`5432`), Redis (`6379`), RabbitMQ (`5672`, UI `15672`) y Lambda RIE (`9000`).
-- Node local: Gateway `8080`, Identity `3001`, Project `3002`, Notification `3003`, Frontend `5173`.
-- Project Service conecta al rol/esquema `uniflow_projects`/`projects`; Notification Service al `uniflow_notifications`/`notifications`.
-- Redis no se usa desde Node.
-- `GET /api/health` consulta `/health` de los tres servicios internos.
-- `.env` no se versiona. Los valores fallback de Compose son de desarrollo local, nunca de cloud.
+- Docker: PostgreSQL 16 en 5432, Redis en 6379, RabbitMQ en 5672 y Management UI en 15672, Lambda RIE en 9000.
+- Node local: Gateway en 8080, Identity en 3001, Project en 3002, Notification en 3003 y Frontend en 5173.
+- Project Service usa el rol/esquema uniflow_projects/projects; Notification Service usa uniflow_notifications/notifications.
+- Redis no recibe tráfico de UniFlow.
+- GET /api/health consulta /health de los tres servicios.
+- .env no se versiona; los valores fallback son exclusivamente locales.
 
 ## Verificaciones
 
-```powershell
+~~~powershell
 npm run lint
 npm test
 npm run build
 npm run perf:baseline
 docker compose config
 docker compose ps
-```
+~~~
 
-La medición crea proyectos `uniflow-perf-baseline-*`; usar la sentencia que imprime para limpiar solo el run de prueba en una base desechable. `npm test` valida OpenAPI además de las pruebas de services, Lambda y contracts.
+La medición crea proyectos uniflow-perf-baseline-* y emite una sentencia de limpieza limitada al run. npm test valida OpenAPI además de las pruebas de services, Lambda y contracts.
 
-El script de inicialización de roles se ejecuta al iniciar un volumen PostgreSQL vacío. Para un volumen ya existente puede ejecutarse de forma idempotente:
+Para inspeccionar logs de Lambda RIE:
 
-```powershell
-docker compose exec postgres sh /docker-entrypoint-initdb.d/001-service-roles.sh
-```
-
-## Logs
-
-Cada proceso Node escribe JSON por request; el Gateway agrega `x-request-id`. RabbitMQ registra `eventId`/correlationId. Lambda RIE registra `eventId` en:
-
-```powershell
+~~~powershell
 docker compose logs notification-lambda
-```
+~~~
 
-## Cloud
+## Alcance externo
 
-No hay despliegue configurado. [AWS Lambda](aws-lambda.md) explica preparación SAM y costos; [CI/CD](cicd.md) deja CD inactiva hasta elegir proveedor, límites de gasto, secrets y rollback.
+No hay despliegue, URL pública ni configuración de cuentas externas. La entrega no requiere conexión con proveedores cloud. El modelo de despliegue productivo queda como análisis conceptual futuro.

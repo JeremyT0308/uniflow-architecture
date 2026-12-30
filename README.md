@@ -1,77 +1,78 @@
-# UniFlow — Arquitectura de Software
+# UniFlow — Arquitectura local
 
-Proyecto académico para **ISWZ2202 — Diseño y Arquitectura de Software**.
+Proyecto académico para ISWZ2202 — Diseño y Arquitectura de Software.
 
-## Fase actual
+La solución de entrega funciona localmente. No requiere cuentas cloud, no tiene despliegue público y no crea infraestructura externa.
 
-**Fase 3 — cierre arquitectónico y preparación de entrega.** El navegador llama al API Gateway/BFF por `/api`. Project Service persiste proyectos/tareas, aplica control optimista al actualizar tareas y publica `ProjectRiskDetected`. Notification Service consume RabbitMQ, invoca una función Lambda y persiste el resultado.
+## Arquitectura
 
-```mermaid
+El frontend React/Vite usa el API Gateway/BFF NestJS como única entrada. Identity, Project y Notification son tres servicios separados. Project Service persiste proyectos y tareas y publica eventos; Notification Service consume RabbitMQ, llama al handler ejecutado por Lambda RIE y persiste la notificación.
+
+~~~mermaid
 flowchart LR
-  UI[React + Vite] -->|/api| GW[API Gateway / BFF :8080]
-  GW --> ID[Identity :3001]
-  GW --> PS[Project Service :3002]
-  GW --> NS[Notification Service :3003]
-  PS -->|projects schema| PG[(PostgreSQL)]
-  PS -->|ProjectRiskDetected v1| MQ[RabbitMQ]
-  MQ --> NS
-  NS -->|RIE local o AWS SDK preparado| L[Notification Lambda]
-  NS -->|notifications schema| PG
-```
+  Student --> Frontend[React + Vite :5173]
+  Frontend -->|/api| Gateway[API Gateway NestJS :8080]
+  Gateway --> Identity[Identity Service :3001]
+  Gateway --> Project[Project Service :3002]
+  Gateway --> Notification[Notification Service :3003]
+  Project --> PostgreSQL[(PostgreSQL Docker)]
+  Project -->|ProjectRiskDetected v1| RabbitMQ[(RabbitMQ Docker)]
+  RabbitMQ --> Notification
+  Notification -->|Invoke local| RIE[Lambda RIE Docker :9000]
+  Notification --> PostgreSQL
+  Redis[(Redis Docker; sin tráfico)] -. preparado .-> Project
+~~~
 
-Los diagramas C4, secuencia, despliegue y guías están en [docs/architecture](docs/architecture/). Las decisiones están en [docs/adr](docs/adr/); los contratos OpenAPI están en [docs/api](docs/api/).
-
-## Stack y estado
+## Componentes
 
 - React, Vite y TypeScript.
-- NestJS y TypeORM sobre PostgreSQL 16.
-- Docker Compose: PostgreSQL, Redis, RabbitMQ y Lambda Runtime Interface Emulator.
-- RabbitMQ con exchange, consumer, retry, DLQ y eventos versionados.
-- OCC en tareas mediante `version` y respuesta 409 por conflicto.
-- JSON logs y `x-request-id` propagado por el Gateway; `eventId` identifica el procesamiento asíncrono.
-- GitHub Actions hace CI (lint, tests, build y configuración Compose). CD está documentada, pero inactiva.
-- No se despliegan recursos cloud; Redis se levanta pero no tiene tráfico.
-
-## Requisitos
-
-- Node.js 22+ y npm.
-- Docker Desktop con Docker Compose en modo Linux.
+- API Gateway/BFF REST con NestJS y prefijo público /api.
+- Identity, Project y Notification con NestJS.
+- PostgreSQL 16, RabbitMQ, Redis y Lambda RIE en Docker Compose.
+- RabbitMQ con exchange, consumer, retry, DLQ y evento versionado.
+- Control optimista en tareas: expectedVersion y respuesta 409 ante conflicto.
+- Redis está levantado, pero no participa en las peticiones. Cache-Aside queda aplazado.
+- GitHub Actions ejecuta CI. CD cloud está fuera del alcance.
 
 ## Inicio local
 
-```powershell
+Requisitos: Node.js 22+, npm y Docker Desktop con contenedores Linux.
+
+~~~powershell
 Copy-Item .env.example .env
 npm ci
-docker compose up -d --build
-```
+docker compose up -d
+~~~
 
-En terminales separadas desde la raíz, ejecuta:
+En cinco terminales desde la raíz:
 
-```powershell
+~~~powershell
 npm run dev:identity
 npm run dev:projects
 npm run dev:notifications
 npm run dev:gateway
 npm run dev:frontend
-```
+~~~
 
-La UI abre en `http://localhost:5173`; Vite conserva `/api` al reenviar al Gateway en `http://localhost:8080`. El endpoint agregado es `GET http://localhost:8080/api/health`.
+Frontend: http://localhost:5173
+Gateway: http://localhost:8080/api/health
+RabbitMQ Management: http://localhost:15672
 
-El login es provisional: cualquier email válido y contraseña no vacía reciben un `sessionId` local, que no es validado como autorización. No es autenticación de producción.
+El login es de demostración y no autoriza operaciones. No exponer esta configuración como una app pública.
 
-## Demostración end-to-end
+## Demostración del flujo
 
-1. Crear un proyecto con entrega dentro de tres días.
-2. Crear tarea pendiente. Con una tarea, 100% incompleta satisface la regla.
-3. Project Service publica `ProjectRiskDetected` v1 y el broker confirma el mensaje.
-4. Notification Service consume, invoca Lambda RIE, persiste por `eventId` y ackea.
-5. Consultar `GET /api/notifications` o verla desde la UI.
+1. Crear un proyecto con vencimiento dentro de tres días.
+2. Crear una tarea pendiente.
+3. Project Service publica ProjectRiskDetected v1 en RabbitMQ.
+4. Notification Service consume el mensaje y llama al handler local en Lambda RIE.
+5. Notification Service persiste el borrador idempotentemente por eventId.
+6. La UI muestra la notificación en Notifications.
+7. Actualizar una tarea con expectedVersion actual; repetir una versión anterior devuelve 409.
 
-La regla usa una fecha de entrega entre hoy y los siguientes tres días, inclusive, y al menos 50% de tareas incompletas.
+## Calidad
 
-## Calidad y utilidades
-
-```powershell
+~~~powershell
 npm ci
 npm run lint
 npm test
@@ -79,22 +80,19 @@ npm run build
 npm run perf:baseline
 docker compose config
 docker compose up -d
-```
-
-`npm test` también valida que los cuatro contratos OpenAPI 3.1 coincidan con el inventario de rutas. `perf:baseline` crea 10 proyectos marcados para medir POST; la salida incluye una sentencia para limpiar ese run exacto en una base local de prueba.
-
-RabbitMQ Management: `http://localhost:15672`. Lambda RIE: `localhost:9000`. Para inspeccionar logs estructurados, leer stdout de procesos Node y `docker compose logs notification-lambda`.
+docker compose ps
+~~~
 
 ## Documentación
 
 - [Revisión arquitectónica](docs/architecture/architecture-review.md)
 - [C4 Context](docs/architecture/c4-context.md), [Container](docs/architecture/c4-container.md) y [Component](docs/architecture/c4-component-project.md)
-- [Despliegue local](docs/architecture/deployment.md) y [secuencia de riesgo](docs/architecture/project-risk-sequence.md)
-- [IcePanel](docs/architecture/icepanel-import-guide.md) y [SwaggerHub](docs/api/swaggerhub.md)
-- [Índices](docs/architecture/indexing.md), [concurrencia](docs/architecture/concurrency.md), [cache](docs/architecture/cache.md), [performance](docs/architecture/performance.md)
-- [Disponibilidad](docs/architecture/availability.md), [escalabilidad](docs/architecture/scalability.md), [costo](docs/architecture/cost.md), [observabilidad](docs/architecture/observability.md) y [seguridad](docs/architecture/security.md)
-- [Integración Lambda/RabbitMQ](docs/architecture/lambda-integration.md), [deploy AWS Lambda preparado](docs/deployment/aws-lambda.md), [CI/CD](docs/deployment/cicd.md)
+- [Despliegue local](docs/architecture/deployment.md), [secuencia](docs/architecture/project-risk-sequence.md) y [guía IcePanel](docs/architecture/icepanel-import-guide.md)
+- [Contratos OpenAPI](docs/api/README.md) y [preparación de SwaggerHub](docs/api/swaggerhub.md)
+- [Concurrencia](docs/architecture/concurrency.md), [índices](docs/architecture/indexing.md), [caché](docs/architecture/cache.md) y [performance](docs/architecture/performance.md)
+- [Disponibilidad](docs/architecture/availability.md), [escalabilidad](docs/architecture/scalability.md), [costo local](docs/architecture/cost.md), [seguridad](docs/architecture/security.md) y [observabilidad](docs/architecture/observability.md)
+- [Lambda RIE local](docs/deployment/lambda-rie.md), [CI/CD](docs/deployment/cicd.md) y [mapeo de rúbrica](docs/evaluation/rubric-mapping.md)
 
-## Límites para producción
+## Alcance y límites
 
-No hay proveedor, dominio, alta disponibilidad ni CD elegido. Se requiere identidad real, migrations, secrets externos, red privada, backup/restore, monitor de DLQ, adaptación de CORS/bindings y cotización de componentes permanentes. El template SAM no se ha desplegado.
+La entrega es local: no hay URLs públicas, proveedor cloud, credenciales cloud ni servicios externos creados. El RIE reproduce localmente el runtime Lambda; no es una función desplegada en AWS. CI está activo y CD cloud no se implementa. La topología productiva se puede analizar como concepto futuro, pero no forma parte del sistema demostrado.

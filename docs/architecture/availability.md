@@ -1,30 +1,32 @@
-# Disponibilidad y recuperación
+# Disponibilidad y recuperación local
 
 ## Disponibilidad actual
 
-La arquitectura local es de una instancia por componente. No se promete SLA ni alta disponibilidad. Docker Compose usa volúmenes para PostgreSQL, Redis y RabbitMQ, pero un volumen local no es un backup ni una réplica.
+La solución corre en una sola máquina: un proceso por servicio y un contenedor por dependencia. No ofrece SLA, réplica ni alta disponibilidad. Los volúmenes Docker conservan datos entre reinicios del contenedor, pero no son copias de seguridad.
 
-| Fallo | Efecto actual | Recuperación disponible |
+| Fallo | Efecto en la entrega | Recuperación local |
 |---|---|---|
-| Gateway | El navegador no puede llegar al backend; 502/connection error. | Reiniciar el proceso Node. No hay instancia de respaldo. |
-| Identity Service | El login demo falla; proyectos y notificaciones podrían continuar si el usuario ya está en UI. Health agregado queda `degraded`. | Reiniciar proceso. No hay usuarios persistidos. |
-| Project Service | Operaciones de proyecto/tarea fallan y el Gateway responde 502. | Reiniciar proceso; datos ya confirmados siguen en PostgreSQL. |
-| Notification Service | Gateway no puede listar notificaciones. RabbitMQ conserva mensajes en la cola durable mientras haya broker/volumen y espacio. | Reiniciar consumer para retomar mensajes. No hay autoscaling local. |
-| RabbitMQ | No se confirman publicaciones nuevas. El publisher espera confirm y la operación puede responder 500 luego de guardar SQL; sin outbox, ese evento puede perderse. El consumer no procesa pendientes hasta que el broker vuelva. | Reiniciar broker con su volumen y revisar DLQ/republicación. El publisher tiene retry limitado solo al conectar en startup; no hay reconexión supervisada en runtime. |
-| Lambda local/AWS | Notification Service recibe fallo del runtime/SDK; el consumer programa hasta tres reintentos separados por 5 s. | Si siguen fallando, mensaje va a la DLQ; requiere inspección y redrive manual. |
-| PostgreSQL | Proyectos no pueden escribirse/leerse. Notification no puede persistir y el mensaje se reintenta; al agotar intentos llega a DLQ. | Reiniciar instancia y revisar volumen. No hay replica ni backup automatizado. |
-| Redis | No cambia el comportamiento: Redis no está conectado. | No hace falta para el flujo actual. |
+| API Gateway | Frontend no puede alcanzar servicios; falla la solicitud. | Reiniciar el proceso del Gateway. |
+| Identity Service | Falla el login de demo; otros endpoints pueden seguir respondiendo. | Reiniciar el proceso. No hay usuarios persistidos. |
+| Project Service | Fallan lecturas/escrituras de proyectos y tareas. | Reiniciar el proceso; datos confirmados quedan en PostgreSQL. |
+| Notification Service | No se listan notificaciones ni se consumen mensajes. RabbitMQ conserva los pendientes mientras el broker y volumen estén disponibles. | Reiniciar el consumer para continuar. |
+| RabbitMQ | No se confirman publicaciones ni se procesan mensajes. | Reiniciar el contenedor y revisar la cola y DLQ. |
+| Lambda RIE | Invocación local falla; consumer programa hasta tres reintentos con espera de cinco segundos y luego envía el mensaje a DLQ. | Reiniciar el contenedor RIE y redrivear los mensajes que correspondan. |
+| PostgreSQL | Proyectos y notificaciones dejan de persistirse. | Reiniciar el contenedor con su volumen; no hay backup automatizado. |
+| Redis | Sin efecto sobre el comportamiento: la aplicación no se conecta a Redis. | No se requiere para el flujo actual. |
 
-Los `/health` actuales reportan disponibilidad de proceso. El endpoint del Gateway comprueba si los tres servicios contestan, no que todas sus dependencias de datos/broker estén listas; `status: ok` no garantiza todo el flujo.
+Los endpoints /health comprueban proceso/servicio. El health agregado del Gateway comprueba respuesta HTTP de los tres servicios; no garantiza conexión completa a base, broker o RIE.
 
-## Reintentos, DLQ y duplicados
+## Mensajería
 
-- Mensajes JSON inválidos se envían a `project-risk-notifications.dlq`.
-- Fallo transitorio de Lambda o persistencia: retry queue durable, TTL 5 s, máximo 3 reintentos; agotados, DLQ.
-- La cola principal es durable y los mensajes del producer son persistentes. El manejo de duplicados hace upsert por `eventId` único.
-- El usuario/proceso debe revisar y redrivear DLQ; no hay UI de administración de DLQ ni alerta automática.
-- Un fallo al publicar después de escribir el proyecto queda fuera de la protección retry de consumo. Para producción el siguiente endurecimiento es transactional outbox + relay/reconciliación.
+- Exchange, cola y mensajes del publisher son durables/persistentes.
+- El consumer reintenta fallos transitorios hasta tres veces, con TTL de cinco segundos, y luego envía a DLQ.
+- Los mensajes inválidos van a DLQ.
+- La persistencia por eventId evita crear dos notificaciones por la repetición del evento.
+- No hay UI, alerta ni redrive automático de DLQ.
+- Proyecto/tarea se guardan antes de publicar. Sin transactional outbox, si RabbitMQ falla después de guardar, el estado puede persistir sin evento.
+- La conexión del consumer no cuenta con reconexión supervisada después de una caída de RabbitMQ en runtime; puede requerir reinicio del proceso.
 
-## Disponibilidad objetivo
+## Disponibilidad futura, conceptual
 
-No se asigna porcentaje/SLA sin proveedor y presupuesto. Para un demo público, la siguiente etapa sería: réplicas stateless detrás de ingress, health/readiness de dependencias, PostgreSQL administrado con backups/restore probado, broker redundante o administrado, alertas de DLQ y una política de gasto. Esa topología no existe en este repositorio aún.
+Réplicas stateless detrás de un balanceador, readiness checks de dependencias, backup/restore probado, broker replicado, alarmas de DLQ y una política de recuperación son ideas de evolución. No están desplegadas ni son requisito del entorno local.

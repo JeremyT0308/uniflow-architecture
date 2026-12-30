@@ -1,6 +1,6 @@
 # UniFlow — arquitectura implementada
 
-UniFlow es una aplicación académica donde el frontend usa un API Gateway/BFF NestJS como única entrada. Los servicios conservan la propiedad de sus datos y se comunican de forma síncrona por REST o asíncrona mediante RabbitMQ cuando se detecta riesgo.
+UniFlow es una solución académica que se demuestra localmente. El frontend usa un API Gateway/BFF NestJS como única entrada; los servicios de negocio se comunican REST o, para detección de riesgo, mediante RabbitMQ.
 
 ## Diagramas
 
@@ -13,28 +13,25 @@ UniFlow es una aplicación académica donde el frontend usa un API Gateway/BFF N
 
 ## Estilos y patrones
 
-- **API Gateway / BFF:** Gateway centraliza el path público `/api` y enruta a Identity, Project y Notification. Vite hace proxy en desarrollo y conserva el prefijo.
-- **Arquitectura en capas:** Controller → Service → Repository → Entity/TypeORM en Project y Notification.
-- **Propiedad de datos por servicio:** una instancia PostgreSQL local, esquemas/roles separados; sin joins entre dominios.
-- **Event-Driven Producer/Consumer:** Project publica `ProjectRiskDetected` v1 en `uniflow.events` y Notification consume `project-risk-notifications`, con retry y DLQ.
-- **Serverless:** Notification invoca un handler AWS Lambda. En local se usa el Runtime Interface Emulator; para AWS se prepara invocación autenticada por SDK desde Notification Service.
-- **Optimistic Concurrency Control:** una tarea se actualiza con `expectedVersion`; SQL cambia la fila solo si la versión coincide y, de otro modo, la API responde 409.
-- **Cache-Aside:** Redis está levantado pero no conectado. `GET /api/projects` se medirá antes de decidir si necesita cache.
+- API Gateway/BFF NestJS: path externo /api y routing a Identity, Project y Notification.
+- Arquitectura por capas: Controller → Service → Repository → Entity/TypeORM en Project y Notification.
+- Propiedad lógica de datos: PostgreSQL local con schemas/roles separados.
+- Event-driven Producer/Consumer: Project publica ProjectRiskDetected v1; Notification consume con retry/DLQ.
+- Serverless local: Notification Service invoca el handler ejecutado por AWS Lambda Runtime Interface Emulator en Docker. No hay Lambda desplegada en AWS.
+- Optimistic Concurrency Control: la tarea requiere expectedVersion; conflicto devuelve HTTP 409.
+- Cache-Aside: Redis está en Compose, sin conexión desde la aplicación. Su uso sigue aplazado hasta tener evidencia suficiente.
 
-## Topología local
+## Topología real
 
-React/Vite, Gateway, Identity, Project y Notification corren como procesos Node en el host. PostgreSQL, Redis, RabbitMQ y Lambda RIE corren en Docker Compose. No hay balanceador, alta disponibilidad, despliegue cloud ni infraestructura de producción.
+React/Vite, Gateway, Identity, Project y Notification corren como procesos Node en el host. PostgreSQL, Redis, RabbitMQ y Lambda RIE corren en Docker Compose. No hay balanceador, alta disponibilidad ni infraestructura pública.
+
+## Fuera de alcance
+
+No se conectan cuentas cloud ni se despliegan recursos cloud. La arquitectura productiva solo aparece como análisis conceptual, marcada como futura y no implementada.
 
 ## Documentación complementaria
 
-- [Revisión arquitectónica](architecture-review.md)
-- [Índices](indexing.md)
-- [Concurrencia](concurrency.md)
-- [Caché](cache.md)
-- [Performance](performance.md)
-- [Escalabilidad](scalability.md)
-- [Disponibilidad](availability.md)
-- [Costo](cost.md)
-- [Integración Lambda/RabbitMQ](lambda-integration.md)
-- [Observabilidad](observability.md)
-- [Seguridad mínima](security.md)
+- [Revisión arquitectónica histórica](architecture-review.md)
+- [Índices](indexing.md), [concurrencia](concurrency.md), [caché](cache.md), [performance](performance.md)
+- [Escalabilidad](scalability.md), [disponibilidad](availability.md), [costo local](cost.md)
+- [Integración RabbitMQ/Lambda RIE](lambda-integration.md), [observabilidad](observability.md), [seguridad mínima](security.md)

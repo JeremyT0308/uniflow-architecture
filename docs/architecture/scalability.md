@@ -1,46 +1,44 @@
 # Escalabilidad y balanceo
 
-## Estado actual
+## Estado de la entrega
 
-No hay balanceador ni réplicas. Cada API es un proceso único en el host local. PostgreSQL, RabbitMQ y Redis también son nodos únicos; el despliegue actual no es HA.
+No hay balanceador ni réplicas. Frontend, Gateway, Identity, Project y Notification son procesos únicos en el host local. PostgreSQL y RabbitMQ son contenedores únicos; Redis está levantado, pero no participa en el flujo.
 
-## Topología objetivo, no desplegada
+## Topología futura conceptual, no implementada
 
-```mermaid
+~~~mermaid
 flowchart LR
-  browser[Frontend] --> lb[Load balancer / ingress]
-  lb --> gateway1[Gateway instance 1]
-  lb --> gateway2[Gateway instance 2]
-  gateway1 --> identity[Identity instances]
-  gateway1 --> project1[Project Service instance 1]
-  gateway1 --> project2[Project Service instance 2]
-  gateway1 --> notification[Notification Service instances]
-  project1 --> pg[(PostgreSQL primary + backups)]
+  browser[Frontend] --> ingress[Balanceador / ingress futuro]
+  ingress --> gw1[Gateway instancia 1]
+  ingress --> gw2[Gateway instancia 2]
+  gw1 --> identity[Identity instances]
+  gw1 --> project1[Project Service instancia 1]
+  gw1 --> project2[Project Service instancia 2]
+  gw1 --> notification[Notification Service instances]
+  project1 --> pg[(PostgreSQL con backup/failover)]
   project2 --> pg
-  project1 --> rabbit{{RabbitMQ cluster or managed broker}}
+  project1 --> rabbit{{RabbitMQ redundante}}
   project2 --> rabbit
   rabbit --> notification
-  notification --> lambda[Lambda]
-```
+  notification --> handler[Handler serverless; no configurado en cloud]
+~~~
 
-Este dibujo expresa una dirección de crecimiento; ningún balanceador, clúster o servicio indicado está desplegado.
+El diagrama sirve para discutir la evolución. Ningún balanceador, réplica o recurso de este diagrama existe en la entrega.
 
-## Qué se puede replicar
+## Qué podría replicarse
 
-- Gateway, Identity, Project y Notification no mantienen sesiones HTTP en memoria. El login es demo y devuelve un UUID que no se valida. Los procesos pueden ser stateless si se mantiene configuración externa y el mismo contrato.
-- Varias instancias del Gateway pueden repartirse detrás de un ingress/load balancer. El proveedor debe configurar health checks, TLS y límite de requests.
-- Varias instancias de Project pueden leer la misma base y publicar al mismo broker. El control optimista de tarea evita sobrescritura en el punto de escritura.
-- Varias instancias de Notification pueden competir por la cola durable. El `eventId` único conserva idempotencia en PostgreSQL; configurar prefetch/concurrencia requiere revisar carga y orden esperado.
-- Lambda administra su escalamiento, sujeto a concurrencia, cuotas y presupuesto de la cuenta.
+- Gateway e Identity no dependen de sesiones HTTP en memoria; podrían ejecutarse en varias réplicas si la configuración permanece externa.
+- Project Service puede compartir base de datos y broker entre instancias; OCC evita que dos actualizaciones de la misma tarea con la misma versión sobrescriban el estado.
+- Notification Service podría escalar consumidores sobre una cola durable; habría que medir prefetch, orden y concurrencia. El upsert por eventId protege persistencia duplicada.
+- El frontend estático puede distribuirse por CDN en una evolución futura, fuera del alcance actual.
 
-## Qué requiere cambios antes de escalar
+## Límites y cuellos de botella
 
-- Los servicios escuchan en `127.0.0.1`; una topología de contenedores necesita binding de red interna y rutas privadas.
-- `GatewayProxyService` recibe una URL por servicio. El siguiente paso sería resolver esa URL a un servicio/ingress que balancee instancias.
-- Una PostgreSQL única sigue siendo punto de fallo y cuello de botella. Antes de read replicas se necesitan migraciones, backups probados, capacidad y política de escrituras.
-- Un RabbitMQ único concentra el estado de mensajes. Réplica/cluster, almacenamiento durable y recuperación deben configurarse junto al proveedor; no duplicar consumidores independientes con colas distintas.
-- Redis no forma parte del flujo. No escalar ni pagar Redis hasta justificar cache.
+- PostgreSQL único y RabbitMQ único son puntos de fallo.
+- Gateway usa URLs configuradas por servicio; el despliegue de múltiples instancias requeriría un destino que balancee.
+- GET /api/projects trae lista y tareas sin paginación.
+- Redis no recibe tráfico; no se añade a la ruta por defecto.
 
-## Siguiente paso productivo
+## Conclusión
 
-Medir la carga del baseline, elegir proveedor y revisar sus límites/costo. Luego ejecutar dos instancias de Project Service detrás del mismo destino, validar health checks y concurrencia de tareas, y añadir backups/restore de PostgreSQL. No se recomienda Kubernetes para el tamaño actual.
+La evidencia de escalabilidad es el análisis de qué procesos son stateless y cómo se repartirían, no un balanceador funcionando. La entrega no requiere infraestructura cloud ni Kubernetes.
